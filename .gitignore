@@ -1,4 +1,5 @@
 # mcpp
+.mcpp/
 target/
 compile_commands.json
 mcpp.lock
