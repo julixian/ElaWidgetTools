@@ -7,13 +7,13 @@ import tomllib
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent
-BUILD_DIR = ROOT / "out" / "build"
-INSTALL_DIR = ROOT / "Install"
+kScriptRoot = Path(__file__).resolve().parent
+kBuildDir = kScriptRoot / "out" / "build"
+kInstallDir = kScriptRoot / "Install"
 
 
-def qt_root() -> Path:
-    with (ROOT / "build-local.toml").open("rb") as config:
+def qtRoot() -> Path:
+    with (kScriptRoot / "build-local.toml").open("rb") as config:
         qt = Path(tomllib.load(config)["windows"]["qt_root"])
     if not any((qt / "lib" / "cmake" / version).is_dir()
                for version in ("Qt6", "Qt5")):
@@ -24,24 +24,24 @@ def qt_root() -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--no-example", action="store_true", help="skip ElaWidgetToolsExample"
+        "--no-example", dest="noExample", action="store_true", help="skip ElaWidgetToolsExample"
     )
     args = parser.parse_args()
 
     if shutil.which("cmake") is None:
         raise RuntimeError("cmake was not found in PATH")
-    qt = qt_root()
+    qt = qtRoot()
     subprocess.run(
         [
-            "cmake", "-S", str(ROOT), "-B", str(BUILD_DIR),
+            "cmake", "-S", str(kScriptRoot), "-B", str(kBuildDir),
             f"-DQT_SDK_DIR={qt}",
-            f"-DCMAKE_INSTALL_PREFIX={INSTALL_DIR}",
-            f"-DELAWIDGETTOOLS_BUILD_EXAMPLE={'OFF' if args.no_example else 'ON'}",
+            f"-DCMAKE_INSTALL_PREFIX={kInstallDir}",
+            f"-DELAWIDGETTOOLS_BUILD_EXAMPLE={'OFF' if args.noExample else 'ON'}",
         ],
         check=True,
     )
     subprocess.run(
-        ["cmake", "--build", str(BUILD_DIR), "--config", "Release",
+        ["cmake", "--build", str(kBuildDir), "--config", "Release",
          "--target", "install", "--parallel"],
         check=True,
     )

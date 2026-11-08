@@ -1,15 +1,16 @@
 #pragma once
 
-namespace ela_build {
-inline void configure_qt(const char* source_directory, const std::filesystem::path& resource_file,
-                         std::span<const std::string> include_directories, bool library) {
+namespace Ela {
+inline void configureQt(const char* sourceDirectory, const std::filesystem::path& resourceFile,
+                         std::span<const std::string> includeDirectories, bool library) {
     namespace fs = std::filesystem;
     // GPP 可以通过环境变量指定 Qt；独立构建读取本机 TOML 的宿主系统表。
     mcpp::rerun_if_env_changed("QT_ROOT_DIR");
     fs::path qt;
-    if (const std::string_view environment_root = mcpp::env_or("QT_ROOT_DIR"); !environment_root.empty()) {
-        qt = environment_root;
-    } else {
+    if (const std::string_view environmentRoot = mcpp::env_or("QT_ROOT_DIR"); !environmentRoot.empty()) {
+        qt = environmentRoot;
+    }
+    else {
         const auto configuration = fs::path(mcpp::manifest_dir()).parent_path() / "build-local.toml";
         mcpp::rerun_if_changed(configuration.generic_string().c_str());
         const auto config = toml::parse_file(configuration.string());
@@ -39,9 +40,9 @@ inline void configure_qt(const char* source_directory, const std::filesystem::pa
         mcpp::include_dir(headers.generic_string().c_str());
         mcpp::link_flag(library.generic_string().c_str());
         mcpp::define(("QT_" + mcpp::rules::qt::detail::upper(module) + "_LIB").c_str());
-        const auto private_headers = mcpp::rules::qt::detail::private_dir(qt, module);
-        mcpp::include_dir(private_headers.generic_string().c_str());
-        mcpp::include_dir((private_headers / ("Qt" + module)).generic_string().c_str());
+        const auto privateHeaders = mcpp::rules::qt::detail::private_dir(qt, module);
+        mcpp::include_dir(privateHeaders.generic_string().c_str());
+        mcpp::include_dir((privateHeaders / ("Qt" + module)).generic_string().c_str());
     }
     if (std::string_view(mcpp::compiler()) == "msvc") {
         mcpp::cxxflag("/Zc:__cplusplus");
@@ -51,12 +52,12 @@ inline void configure_qt(const char* source_directory, const std::filesystem::pa
         if (!macos) mcpp::cxxflag("-fPIC");
         mcpp::runtime_search_dir((qt / "lib").generic_string().c_str());
     }
-    const std::vector<fs::path> qt_roots = {qt};
-    const auto moc = mcpp::rules::qt::detail::tool(qt_roots, "moc");
+    const std::vector<fs::path> qtRoots = {qt};
+    const auto moc = mcpp::rules::qt::detail::tool(qtRoots, "moc");
     // moc 必须解析 Ela 的属性宏及平台条件，传入库头文件目录、Qt 头文件目录和宏。
     mcpp::rerun_if_changed(__FILE__);
-    mcpp::rerun_if_changed_glob((std::string(source_directory) + "/**/*.h").c_str());
-    for (auto it = fs::recursive_directory_iterator(source_directory); it != fs::recursive_directory_iterator(); ++it) {
+    mcpp::rerun_if_changed_glob((std::string(sourceDirectory) + "/**/*.h").c_str());
+    for (auto it = fs::recursive_directory_iterator(sourceDirectory); it != fs::recursive_directory_iterator(); ++it) {
         const auto& entry = *it;
         if (entry.is_directory() && (entry.path().filename() == "target" || entry.path().filename() == ".git")) {
             it.disable_recursion_pending();
@@ -84,7 +85,7 @@ inline void configure_qt(const char* source_directory, const std::filesystem::pa
             action.arg("-D_WIN32");
             if (std::string_view(mcpp::target_arch()) == "x86_64") action.arg("-D_WIN64");
         }
-        for (const auto& directory : include_directories)
+        for (const auto& directory : includeDirectories)
             action.arg(("-I" + (fs::path(mcpp::manifest_dir()) / directory).generic_string()).c_str());
         action.arg(("-I" + (qt / "include").generic_string()).c_str());
         for (const char* module : {"QtCore", "QtGui", "QtWidgets"})
@@ -92,21 +93,21 @@ inline void configure_qt(const char* source_directory, const std::filesystem::pa
         action.input(header.c_str()).input(moc.c_str()).output(output.c_str()).submit();
     }
 
-    const auto qrc = fs::absolute(resource_file);
-    const auto resource_name = qrc.stem().string();
-    const auto rcc = mcpp::rules::qt::detail::tool(qt_roots, "rcc");
-    const auto resource_output = (generated / ("qrc_" + resource_name + ".cpp")).generic_string();
+    const auto qrc = fs::absolute(resourceFile);
+    const auto resourceName = qrc.stem().string();
+    const auto rcc = mcpp::rules::qt::detail::tool(qtRoots, "rcc");
+    const auto resourceOutput = (generated / ("qrc_" + resourceName + ".cpp")).generic_string();
     mcpp::rerun_if_changed(qrc.generic_string().c_str());
     mcpp::action resource;
     resource.id = "ela-rcc";
     resource.role = mcpp::roles::source;
-    resource.arg(rcc.c_str()).arg("--name").arg(resource_name.c_str()).arg(qrc.generic_string().c_str())
-        .arg("-o").arg(resource_output.c_str()).input(qrc.generic_string().c_str()).input(rcc.c_str());
+    resource.arg(rcc.c_str()).arg("--name").arg(resourceName.c_str()).arg(qrc.generic_string().c_str())
+        .arg("-o").arg(resourceOutput.c_str()).input(qrc.generic_string().c_str()).input(rcc.c_str());
     for (const auto& file : mcpp::rules::qt::detail::qrc_files(qrc)) {
         mcpp::rerun_if_changed(file.c_str());
         resource.input(file.c_str());
     }
-    resource.output(resource_output.c_str()).submit();
+    resource.output(resourceOutput.c_str()).submit();
 
 }
-} // namespace ela_build
+} // namespace Ela
