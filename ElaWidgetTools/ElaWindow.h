@@ -83,6 +83,10 @@ public:
     void setNodeKeyPoints(const QString& nodeKey, int keyPoints);
     int getNodeKeyPoints(const QString& nodeKey) const;
 
+    void setNodeRunningState(const QString& nodeKey, bool isRunning, qreal progress = -1.0);
+    void setNodeReorderable(const QString& nodeKey, bool isReorderable);
+    bool moveNavigationNode(const QString& nodeKey, int targetIndex);
+
     void setNavigationNodeTitle(const QString& nodeKey, const QString& nodeTitle);
     QString getNavigationNodeTitle(const QString& nodeKey) const;
 
@@ -128,6 +132,9 @@ Q_SIGNALS:
     Q_SIGNAL void centralCustomWidgetChanged();
     Q_SIGNAL void customMenuChanged();
     Q_SIGNAL void pageOpenInNewWindow(QString nodeKey);
+    Q_SIGNAL void navigationNodeMoved(QString nodeKey, int fromIndex, int toIndex);
+    Q_SIGNAL void navigationNodeContextMenuRequested(QString nodeKey, QPoint globalPos);
+    Q_SIGNAL void navigationNodeKeyPointsChanged(QString nodeKey, int keyPoints);
 
 protected:
     virtual bool eventFilter(QObject* watched, QEvent* event) override;

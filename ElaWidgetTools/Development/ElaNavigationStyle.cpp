@@ -10,6 +10,9 @@
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QStyleOption>
+#include <QTimer>
+#include <algorithm>
+#include <cmath>
 ElaNavigationStyle::ElaNavigationStyle(QStyle* style)
 {
     _pOpacity = 1;
@@ -66,10 +69,52 @@ ElaNavigationStyle::ElaNavigationStyle(QStyle* style)
     connect(eTheme, &ElaTheme::themeModeChanged, this, [=](ElaThemeType::ThemeMode themeMode) {
         _themeMode = themeMode;
     });
+
+    _runningSpinnerTimer = new QTimer(this);
+    _runningSpinnerTimer->setInterval(33);
+    connect(_runningSpinnerTimer, &QTimer::timeout, this, [this]() {
+        _runningSpinAngle = std::fmod(_runningSpinAngle + 12.0, 360.0);
+        if (_pNavigationView)
+        {
+            _pNavigationView->viewport()->update();
+        }
+    });
 }
 
 ElaNavigationStyle::~ElaNavigationStyle()
 {
+}
+
+void ElaNavigationStyle::setSpinnerActive(bool active)
+{
+    if (active)
+    {
+        if (!_runningSpinnerTimer->isActive())
+        {
+            _runningSpinnerTimer->start();
+        }
+    }
+    else
+    {
+        _runningSpinnerTimer->stop();
+        _runningSpinAngle = 0.0;
+    }
+    if (_pNavigationView)
+    {
+        _pNavigationView->viewport()->update();
+    }
+}
+
+void ElaNavigationStyle::setDropIndicator(const QModelIndex& parent, int row)
+{
+    _dropTargetParent = parent;
+    _dropIndicatorRow = row;
+}
+
+void ElaNavigationStyle::clearDropIndicator()
+{
+    _dropTargetParent = QModelIndex();
+    _dropIndicatorRow = -1;
 }
 
 void ElaNavigationStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const
@@ -200,9 +245,26 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
                 painter->drawRoundedRect(QRectF(itemRect.x() + 3, itemRect.y() + _pLastSelectMarkTop, 3, itemRect.height() - _pLastSelectMarkTop - _pLastSelectMarkBottom), 1.5, 1.5);
             }
 
+            const bool isRunningPage = !node->getIsExpanderNode() && !node->getIsCategoryNode() && node->getIsRunning();
+            const bool showRunningPercent = isRunningPage && node->getKeyPoints() == 0 && node->getProgress() >= 0.0;
+
             // 图标绘制
             painter->setPen(vopt->index == _pPressIndex ? ElaThemeColor(_themeMode, BasicTextPress) : ElaThemeColor(_themeMode, BasicText));
-            if (node->getAwesome() != ElaIconType::None)
+            if (isRunningPage)
+            {
+                painter->save();
+                QRect iconRect(itemRect.x(), itemRect.y(), _iconAreaWidth, itemRect.height());
+                QFont iconFont = QFont("ElaAwesome");
+                iconFont.setPixelSize(fontPixelSize + 4);
+                painter->setFont(iconFont);
+                painter->setPen(ElaThemeColor(_themeMode, PrimaryNormal));
+                painter->translate(iconRect.center());
+                painter->rotate(_runningSpinAngle);
+                painter->translate(-iconRect.center());
+                painter->drawText(iconRect, Qt::AlignCenter, QChar((unsigned short)ElaIconType::SpinnerThird));
+                painter->restore();
+            }
+            else if (node->getAwesome() != ElaIconType::None)
             {
                 painter->save();
                 QFont iconFont = QFont("ElaAwesome");
@@ -226,13 +288,14 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
                 painter->setPen((vopt->index == _pPressIndex) ? ElaThemeColor(_themeMode, BasicTextPress) : ElaThemeColor(_themeMode, BasicText));
             }
             QRect textRect;
-            if (node->getAwesome() != ElaIconType::None)
+            const int extraRightMargin = showRunningPercent ? 8 : 0;
+            if (node->getAwesome() != ElaIconType::None || isRunningPage)
             {
-                textRect = QRect(itemRect.x() + _iconAreaWidth, itemRect.y(), itemRect.width() - _textRightSpacing - _indicatorIconAreaWidth - _iconAreaWidth, itemRect.height());
+                textRect = QRect(itemRect.x() + _iconAreaWidth, itemRect.y(), itemRect.width() - _textRightSpacing - _indicatorIconAreaWidth - _iconAreaWidth - extraRightMargin, itemRect.height());
             }
             else
             {
-                textRect = QRect(itemRect.x() + _leftPadding, itemRect.y(), itemRect.width() - _textRightSpacing - _indicatorIconAreaWidth - _leftPadding, itemRect.height());
+                textRect = QRect(itemRect.x() + _leftPadding, itemRect.y(), itemRect.width() - _textRightSpacing - _indicatorIconAreaWidth - _leftPadding - extraRightMargin, itemRect.height());
             }
             QString text = painter->fontMetrics().elidedText(node->getNodeTitle(), Qt::ElideRight, textRect.width());
             painter->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, text);
@@ -279,6 +342,20 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
                         painter->drawEllipse(QPoint(itemRect.right() - 17, itemRect.y() + 12), 3, 3);
                         painter->restore();
                     }
+                    if (!node->getIsExpanded() && node->getIsChildRunning())
+                    {
+                        painter->save();
+                        QRectF childRunRect(itemRect.right() - _indicatorIconAreaWidth - 18, itemRect.y(), 16, itemRect.height());
+                        QFont spinFont("ElaAwesome");
+                        spinFont.setPixelSize(fontPixelSize + 1);
+                        painter->setFont(spinFont);
+                        painter->setPen(ElaThemeColor(_themeMode, PrimaryNormal));
+                        painter->translate(childRunRect.center());
+                        painter->rotate(_runningSpinAngle);
+                        painter->translate(-childRunRect.center());
+                        painter->drawText(childRunRect, Qt::AlignCenter, QChar((unsigned short)ElaIconType::SpinnerThird));
+                        painter->restore();
+                    }
                 }
                 else
                 {
@@ -310,8 +387,75 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
                         painter->drawText(QRect(QPoint(itemRect.right() - 26 - keyPointRadius, itemRect.y() + itemRect.height() / 2 - keyPointRadius), QSize(2 * keyPointRadius, 2 * keyPointRadius)), Qt::AlignCenter, QString::number(keyPoints));
                         painter->restore();
                     }
+                    else if (showRunningPercent)
+                    {
+                        painter->save();
+                        QFont pctFont = painter->font();
+                        pctFont.setPixelSize(std::max(10, fontPixelSize - 3));
+                        pctFont.setBold(true);
+                        painter->setFont(pctFont);
+                        painter->setPen(ElaThemeColor(_themeMode, PrimaryNormal));
+                        const int pct = qRound(std::clamp(node->getProgress(), 0.0, 1.0) * 100.0);
+                        painter->drawText(QRect(itemRect.right() - 42, itemRect.y(), 34, itemRect.height()),
+                            Qt::AlignRight | Qt::AlignVCenter, QString::number(pct) + QLatin1Char('%'));
+                        painter->restore();
+                    }
                 }
             }
+
+            if (isRunningPage && itemRect.width() > 24)
+            {
+                painter->save();
+                painter->setPen(Qt::NoPen);
+                const QRectF trackRect(itemRect.x() + 8, itemRect.bottom() - 3.0, std::max(0, itemRect.width() - 16), 2.0);
+                painter->setBrush(ElaThemeColor(_themeMode, BasicBaseLine));
+                painter->drawRoundedRect(trackRect, 1.0, 1.0);
+                painter->setBrush(ElaThemeColor(_themeMode, PrimaryNormal));
+                if (node->getProgress() >= 0.0)
+                {
+                    const qreal ratio = std::clamp(node->getProgress(), 0.0, 1.0);
+                    if (ratio > 0.0)
+                    {
+                        painter->drawRoundedRect(QRectF(trackRect.left(), trackRect.top(), trackRect.width() * ratio, trackRect.height()), 1.0, 1.0);
+                    }
+                }
+                else
+                {
+                    constexpr qreal kPi = 3.14159265358979323846;
+                    const qreal phase = _runningSpinAngle / 360.0;
+                    const qreal pos = 0.5 - 0.5 * std::cos(phase * 2.0 * kPi);
+                    const qreal segWidth = trackRect.width() * 0.3;
+                    const qreal segLeft = trackRect.left() + (trackRect.width() - segWidth) * pos;
+                    painter->drawRoundedRect(QRectF(segLeft, trackRect.top(), segWidth, trackRect.height()), 1.0, 1.0);
+                }
+                painter->restore();
+            }
+
+            if (_dropIndicatorRow >= 0 && node->getParentNode() && node->getParentNode()->getModelIndex() == _dropTargetParent)
+            {
+                const int row = node->getRow();
+                const int childCount = node->getParentNode()->getChildrenNodes().count();
+                const bool drawTop = (row == _dropIndicatorRow);
+                const bool drawBottom = (_dropIndicatorRow == childCount && row == childCount - 1);
+                if (drawTop || drawBottom)
+                {
+                    const qreal lineY = drawTop ? itemRect.top() + 1.0 : itemRect.bottom() - 1.0;
+                    const qreal lineLeft = itemRect.x() + _leftPadding;
+                    const qreal lineRight = itemRect.right() - 8;
+                    if (lineRight > lineLeft)
+                    {
+                        painter->save();
+                        const QColor indicatorColor = ElaThemeColor(_themeMode, PrimaryNormal);
+                        painter->setPen(QPen(indicatorColor, 2.0));
+                        painter->drawLine(QPointF(lineLeft, lineY), QPointF(lineRight, lineY));
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(indicatorColor);
+                        painter->drawEllipse(QPointF(lineLeft, lineY), 3.0, 3.0);
+                        painter->restore();
+                    }
+                }
+            }
+
             painter->restore();
         }
 

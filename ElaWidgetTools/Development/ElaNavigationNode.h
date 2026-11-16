@@ -23,6 +23,9 @@ class ElaNavigationNode : public QObject
     ELA_VARIABLE(bool, IsCategoryNode)
     ELA_VARIABLE(bool, IsVisible)
     ELA_VARIABLE(QString, NodeTitle)
+    ELA_VARIABLE(bool, IsRunning)
+    ELA_VARIABLE(qreal, Progress)
+    ELA_VARIABLE(bool, IsReorderable)
 public:
     explicit ElaNavigationNode(const QString& nodeTitle, ElaNavigationNode* parent = nullptr);
     ~ElaNavigationNode() override;
@@ -38,8 +41,10 @@ public:
 
     void appendChildNode(ElaNavigationNode* childNode);
     void removeChildNode(ElaNavigationNode* childNode);
+    void moveChildNode(int fromIndex, int toIndex);
 
     bool getIsChildHasKeyPoints() const;
+    bool getIsChildRunning() const;
 
     ElaNavigationNode* getOriginalNode();
     bool getIsChildNode(ElaNavigationNode* node);

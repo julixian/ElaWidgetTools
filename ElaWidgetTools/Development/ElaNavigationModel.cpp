@@ -2,6 +2,7 @@
 
 #include <QIcon>
 #include <QJsonObject>
+#include <algorithm>
 
 #include "ElaNavigationNode.h"
 ElaNavigationModel::ElaNavigationModel(QObject* parent)
@@ -363,6 +364,60 @@ QStringList ElaNavigationModel::removeNavigationNode(const QString& nodeKey)
     endRemoveRows();
     node->deleteLater();
     return removeKeyList;
+}
+
+bool ElaNavigationModel::movePageNode(const QString& nodeKey, int targetIndex, int* outFromIndex, int* outToIndex)
+{
+    if (!_nodesMap.contains(nodeKey))
+    {
+        return false;
+    }
+    ElaNavigationNode* node = _nodesMap.value(nodeKey);
+    if (!node || node->getIsExpanderNode() || node->getIsCategoryNode())
+    {
+        return false;
+    }
+    ElaNavigationNode* parentNode = node->getParentNode();
+    if (!parentNode || !parentNode->getIsExpanderNode() || parentNode->getIsRootNode())
+    {
+        return false;
+    }
+    const int count = parentNode->getChildrenNodes().count();
+    if (count <= 1)
+    {
+        return false;
+    }
+    targetIndex = std::clamp(targetIndex, 0, count - 1);
+    const int fromIndex = parentNode->getChildrenNodes().indexOf(node);
+    if (fromIndex < 0 || fromIndex == targetIndex)
+    {
+        return false;
+    }
+    const int destRow = targetIndex > fromIndex ? targetIndex + 1 : targetIndex;
+    beginMoveRows(parentNode->getModelIndex(), fromIndex, fromIndex, parentNode->getModelIndex(), destRow);
+    parentNode->moveChildNode(fromIndex, targetIndex);
+    endMoveRows();
+    if (outFromIndex)
+    {
+        *outFromIndex = fromIndex;
+    }
+    if (outToIndex)
+    {
+        *outToIndex = targetIndex;
+    }
+    return true;
+}
+
+bool ElaNavigationModel::hasAnyRunningNode() const
+{
+    for (ElaNavigationNode* node: _nodesMap)
+    {
+        if (node && node->getIsRunning())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 ElaNavigationNode* ElaNavigationModel::getNavigationNode(const QString& nodeKey) const

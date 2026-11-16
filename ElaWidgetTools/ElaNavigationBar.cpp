@@ -71,6 +71,10 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
         d->onTreeViewClicked(index);
     });
     connect(d->_navigationView, &ElaNavigationView::navigationOpenNewWindow, d, &ElaNavigationBarPrivate::onNavigationOpenNewWindow);
+    connect(d->_navigationView, &ElaNavigationView::navigationNodeReorderRequested, this, [this](const QString& nodeKey, int targetIndex) {
+        moveNode(nodeKey, targetIndex);
+    });
+    connect(d->_navigationView, &ElaNavigationView::navigationNodeContextMenuRequested, this, &ElaNavigationBar::navigationNodeContextMenuRequested);
 
     // 页脚
     d->_footerView = new ElaBaseListView(this);
@@ -441,6 +445,7 @@ void ElaNavigationBar::removeNode(const QString& nodeKey)
                 d->_pageNewWindowCountMap.remove(removeKey);
                 Q_EMIT navigationNodeRemoved(ElaNavigationType::PageNode, removeKey);
             }
+            d->_navigationView->setSpinnerActive(d->_navigationModel->hasAnyRunningNode());
         }
     }
     for (int i = 0; i < d->_suggestDataList.count(); i++)
@@ -479,6 +484,7 @@ void ElaNavigationBar::setNodeKeyPoints(const QString& nodeKey, int keyPoints)
     {
         d->_navigationView->viewport()->update();
     }
+    Q_EMIT navigationNodeKeyPointsChanged(nodeKey, keyPoints);
 }
 
 int ElaNavigationBar::getNodeKeyPoints(const QString& nodeKey) const
@@ -498,6 +504,47 @@ int ElaNavigationBar::getNodeKeyPoints(const QString& nodeKey) const
         return -1;
     }
     return node->getKeyPoints();
+}
+
+void ElaNavigationBar::setNodeRunningState(const QString& nodeKey, bool isRunning, qreal progress)
+{
+    Q_D(ElaNavigationBar);
+    ElaNavigationNode* node = d->_navigationModel->getNavigationNode(nodeKey);
+    if (!node || node->getIsExpanderNode() || node->getIsCategoryNode())
+    {
+        return;
+    }
+    node->setIsRunning(isRunning);
+    node->setProgress(isRunning ? progress : -1.0);
+    d->_navigationView->setSpinnerActive(d->_navigationModel->hasAnyRunningNode());
+    d->_navigationView->viewport()->update();
+}
+
+void ElaNavigationBar::setNodeReorderable(const QString& nodeKey, bool isReorderable)
+{
+    Q_D(ElaNavigationBar);
+    ElaNavigationNode* node = d->_navigationModel->getNavigationNode(nodeKey);
+    if (!node || node->getIsExpanderNode() || node->getIsCategoryNode())
+    {
+        return;
+    }
+    node->setIsReorderable(isReorderable);
+}
+
+bool ElaNavigationBar::moveNode(const QString& nodeKey, int targetIndex)
+{
+    Q_D(ElaNavigationBar);
+    int fromIndex = -1;
+    int toIndex = -1;
+    if (!d->_navigationModel->movePageNode(nodeKey, targetIndex, &fromIndex, &toIndex))
+    {
+        return false;
+    }
+    d->_initNodeModelIndex(QModelIndex());
+    d->_resetNodeSelected();
+    d->_navigationView->viewport()->update();
+    Q_EMIT navigationNodeMoved(nodeKey, fromIndex, toIndex);
+    return true;
 }
 
 void ElaNavigationBar::setNodeTitle(const QString& nodeKey, const QString& nodeTitle)

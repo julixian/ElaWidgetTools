@@ -35,6 +35,8 @@ public:
     ElaNavigationType::NodeResult addCategoryNode(const QString& categoryTitle, QString& categoryKey, const QString& targetExpanderKey);
 
     QStringList removeNavigationNode(const QString& nodeKey);
+    bool movePageNode(const QString& nodeKey, int targetIndex, int* outFromIndex = nullptr, int* outToIndex = nullptr);
+    bool hasAnyRunningNode() const;
 
     ElaNavigationNode* getNavigationNode(const QString& nodeKey) const;
     QList<ElaNavigationNode*> getRootExpanderNodes() const;

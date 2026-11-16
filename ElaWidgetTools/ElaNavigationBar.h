@@ -45,6 +45,10 @@ public:
     void setNodeKeyPoints(const QString& nodeKey, int keyPoints);
     int getNodeKeyPoints(const QString& nodeKey) const;
 
+    void setNodeRunningState(const QString& nodeKey, bool isRunning, qreal progress = -1.0);
+    void setNodeReorderable(const QString& nodeKey, bool isReorderable);
+    bool moveNode(const QString& nodeKey, int targetIndex);
+
     void setNodeTitle(const QString& nodeKey, const QString& nodeTitle);
     QString getNodeTitle(const QString& nodeKey) const;
 
@@ -63,6 +67,9 @@ Q_SIGNALS:
     Q_SIGNAL void navigationNodeClicked(ElaNavigationType::NavigationNodeType nodeType, QString nodeKey, bool isRouteBack);
     Q_SIGNAL void navigationNodeAdded(ElaNavigationType::NavigationNodeType nodeType, QString nodeKey, QWidget* page);
     Q_SIGNAL void navigationNodeRemoved(ElaNavigationType::NavigationNodeType nodeType, QString nodeKey);
+    Q_SIGNAL void navigationNodeMoved(QString nodeKey, int fromIndex, int toIndex);
+    Q_SIGNAL void navigationNodeContextMenuRequested(QString nodeKey, QPoint globalPos);
+    Q_SIGNAL void navigationNodeKeyPointsChanged(QString nodeKey, int keyPoints);
 
 protected:
     virtual void paintEvent(QPaintEvent* event) override;

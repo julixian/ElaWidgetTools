@@ -65,6 +65,9 @@ ElaWindow::ElaWindow(QWidget* parent)
     connect(d->_navigationBar, &ElaNavigationBar::navigationNodeRemoved, d, &ElaWindowPrivate::onNavigationNodeRemoved);
     // 在新窗口打开
     connect(d->_navigationBar, &ElaNavigationBar::pageOpenInNewWindow, this, &ElaWindow::pageOpenInNewWindow);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationNodeMoved, this, &ElaWindow::navigationNodeMoved);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationNodeContextMenuRequested, this, &ElaWindow::navigationNodeContextMenuRequested);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationNodeKeyPointsChanged, this, &ElaWindow::navigationNodeKeyPointsChanged);
 
     // 导航中心堆栈窗口
     d->_navigationCenterStackedWidget = new ElaCentralStackedWidget(this);
@@ -565,6 +568,24 @@ int ElaWindow::getNodeKeyPoints(const QString& nodeKey) const
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->getNodeKeyPoints(nodeKey);
+}
+
+void ElaWindow::setNodeRunningState(const QString& nodeKey, bool isRunning, qreal progress)
+{
+    Q_D(ElaWindow);
+    d->_navigationBar->setNodeRunningState(nodeKey, isRunning, progress);
+}
+
+void ElaWindow::setNodeReorderable(const QString& nodeKey, bool isReorderable)
+{
+    Q_D(ElaWindow);
+    d->_navigationBar->setNodeReorderable(nodeKey, isReorderable);
+}
+
+bool ElaWindow::moveNavigationNode(const QString& nodeKey, int targetIndex)
+{
+    Q_D(ElaWindow);
+    return d->_navigationBar->moveNode(nodeKey, targetIndex);
 }
 
 void ElaWindow::setNavigationNodeTitle(const QString& nodeKey, const QString& nodeTitle)

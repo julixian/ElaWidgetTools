@@ -78,6 +78,7 @@ void ElaNavigationBarPrivate::onTreeViewClicked(const QModelIndex& index, bool i
             {
                 node->setKeyPoints(0);
                 _navigationView->update();
+                Q_EMIT q->navigationNodeKeyPointsChanged(node->getNodeKey(), 0);
             }
             ElaNavigationNode* selectedNode = _navigationModel->getSelectedNode();
             if (selectedNode != node)

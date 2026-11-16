@@ -8,6 +8,7 @@
 class ElaNavigationNode;
 class ElaNavigationView;
 class QPropertyAnimation;
+class QTimer;
 class ElaNavigationStyle : public QProxyStyle
 {
     Q_OBJECT
@@ -28,6 +29,9 @@ public:
     QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& size, const QWidget* widget) const override;
 
     void navigationNodeStateChange(const QVariantMap& data);
+    void setSpinnerActive(bool active);
+    void setDropIndicator(const QModelIndex& parent, int row);
+    void clearDropIndicator();
 
 private:
     ElaThemeType::ThemeMode _themeMode;
@@ -43,6 +47,10 @@ private:
     QPropertyAnimation* _lastSelectMarkBottomAnimation{nullptr};
     QPropertyAnimation* _selectMarkTopAnimation{nullptr};
     QPropertyAnimation* _selectMarkBottomAnimation{nullptr};
+    QTimer* _runningSpinnerTimer{nullptr};
+    qreal _runningSpinAngle{0.0};
+    QModelIndex _dropTargetParent;
+    int _dropIndicatorRow{-1};
     bool _compareItemY(ElaNavigationNode* node1, ElaNavigationNode* node2);
 };
 

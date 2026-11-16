@@ -17,6 +17,9 @@ ElaNavigationNode::ElaNavigationNode(const QString& nodeTitle, ElaNavigationNode
     _pIsVisible = false;
     _pIsCategoryNode = false;
     _pAwesome = ElaIconType::None;
+    _pIsRunning = false;
+    _pProgress = -1.0;
+    _pIsReorderable = false;
 }
 
 ElaNavigationNode::~ElaNavigationNode()
@@ -112,6 +115,15 @@ void ElaNavigationNode::removeChildNode(ElaNavigationNode* childNode)
     }
 }
 
+void ElaNavigationNode::moveChildNode(int fromIndex, int toIndex)
+{
+    if (_pIsExpanderNode && fromIndex >= 0 && fromIndex < _pChildrenNodes.count() &&
+        toIndex >= 0 && toIndex < _pChildrenNodes.count() && fromIndex != toIndex)
+    {
+        _pChildrenNodes.move(fromIndex, toIndex);
+    }
+}
+
 bool ElaNavigationNode::getIsChildHasKeyPoints() const
 {
     for (auto childNnode: _pChildrenNodes)
@@ -121,6 +133,18 @@ bool ElaNavigationNode::getIsChildHasKeyPoints() const
             return true;
         }
         if (childNnode->getIsChildHasKeyPoints())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ElaNavigationNode::getIsChildRunning() const
+{
+    for (auto childNode: _pChildrenNodes)
+    {
+        if (childNode->getIsRunning() || childNode->getIsChildRunning())
         {
             return true;
         }

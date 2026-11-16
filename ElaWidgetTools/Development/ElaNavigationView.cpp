@@ -1,12 +1,13 @@
 #include "ElaNavigationView.h"
 
+#include <QApplication>
 #include <QDebug>
 #include <QHeaderView>
 #include <QModelIndex>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
-#include <QScroller>
+#include <algorithm>
 
 #include "ElaMenu.h"
 #include "ElaNavigationModel.h"
@@ -45,29 +46,6 @@ ElaNavigationView::ElaNavigationView(QWidget* parent)
     _navigationStyle->setNavigationView(this);
     setStyle(_navigationStyle);
 
-    QScroller::grabGesture(this->viewport(), QScroller::LeftMouseButtonGesture);
-    QScroller* scroller = QScroller::scroller(this->viewport());
-    QScrollerProperties properties = scroller->scrollerProperties();
-    properties.setScrollMetric(QScrollerProperties::MousePressEventDelay, 0);
-    properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
-    properties.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, QScrollerProperties::OvershootAlwaysOn);
-    properties.setScrollMetric(QScrollerProperties::OvershootDragResistanceFactor, 0.35);
-    properties.setScrollMetric(QScrollerProperties::OvershootScrollTime, 0.5);
-    properties.setScrollMetric(QScrollerProperties::FrameRate, QScrollerProperties::Fps60);
-    scroller->setScrollerProperties(properties);
-
-    connect(scroller, &QScroller::stateChanged, this, [=](QScroller::State newstate) {
-        if (newstate == QScroller::Pressed)
-        {
-            _navigationStyle->setPressIndex(indexAt(mapFromGlobal(QCursor::pos())));
-            viewport()->update();
-        }
-        else if (newstate == QScroller::Scrolling || newstate == QScroller::Inactive)
-        {
-            _navigationStyle->setPressIndex(QModelIndex());
-        }
-    });
-
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &ElaNavigationView::customContextMenuRequested, this, &ElaNavigationView::onCustomContextMenuRequested);
 }
@@ -81,18 +59,28 @@ void ElaNavigationView::navigationNodeStateChange(const QVariantMap& data)
     this->_navigationStyle->navigationNodeStateChange(data);
 }
 
+void ElaNavigationView::setSpinnerActive(bool active)
+{
+    _navigationStyle->setSpinnerActive(active);
+}
+
 void ElaNavigationView::onCustomContextMenuRequested(const QPoint& pos)
 {
-    if (!_pNavigationBarPrivate->_pIsAllowPageOpenInNewWindow)
-    {
-        return;
-    }
     QModelIndex posIndex = indexAt(pos);
     if (!posIndex.isValid())
     {
         return;
     }
     ElaNavigationNode* posNode = static_cast<ElaNavigationNode*>(posIndex.internalPointer());
+    if (!posNode)
+    {
+        return;
+    }
+    Q_EMIT navigationNodeContextMenuRequested(posNode->getNodeKey(), viewport()->mapToGlobal(pos));
+    if (!_pNavigationBarPrivate->_pIsAllowPageOpenInNewWindow)
+    {
+        return;
+    }
     if (!posNode->getIsExpanderNode() && !posNode->getIsCategoryNode())
     {
         ElaMenu menu;
@@ -105,8 +93,83 @@ void ElaNavigationView::onCustomContextMenuRequested(const QPoint& pos)
     }
 }
 
+void ElaNavigationView::mousePressEvent(QMouseEvent* event)
+{
+    QTreeView::mousePressEvent(event);
+    _dragCandidateNode = nullptr;
+    _isDraggingNode = false;
+    _dragInsertSlot = -1;
+    if (event->button() == Qt::LeftButton)
+    {
+        const QModelIndex pressIdx = indexAt(event->pos());
+        _navigationStyle->setPressIndex(pressIdx);
+        viewport()->update();
+        _pressPos = event->pos();
+        if (_pNavigationBarPrivate &&
+            _pNavigationBarPrivate->_currentDisplayMode == ElaNavigationType::NavigationDisplayMode::Maximal &&
+            pressIdx.isValid())
+        {
+            ElaNavigationNode* node = static_cast<ElaNavigationNode*>(pressIdx.internalPointer());
+            if (node && node->getIsReorderable() && node->getParentNode() &&
+                node->getParentNode()->getChildrenNodes().count() > 1)
+            {
+                _dragCandidateNode = node;
+            }
+        }
+    }
+}
+
 void ElaNavigationView::mouseMoveEvent(QMouseEvent* event)
 {
+    if (_dragCandidateNode)
+    {
+        if (!(event->buttons() & Qt::LeftButton))
+        {
+            _dragCandidateNode = nullptr;
+            _isDraggingNode = false;
+            _dragInsertSlot = -1;
+            _navigationStyle->clearDropIndicator();
+            viewport()->update();
+        }
+        else
+        {
+            if (!_isDraggingNode && (event->pos() - _pressPos).manhattanLength() >= QApplication::startDragDistance())
+            {
+                _isDraggingNode = true;
+                _navigationStyle->setPressIndex(QModelIndex());
+            }
+            if (_isDraggingNode)
+            {
+                if (event->pos().y() < 24)
+                {
+                    verticalScrollBar()->setValue(verticalScrollBar()->value() - 8);
+                }
+                else if (event->pos().y() > viewport()->height() - 24)
+                {
+                    verticalScrollBar()->setValue(verticalScrollBar()->value() + 8);
+                }
+                ElaNavigationNode* parentNode = _dragCandidateNode->getParentNode();
+                if (parentNode)
+                {
+                    const auto siblings = parentNode->getChildrenNodes();
+                    int slot = siblings.count();
+                    for (int i = 0; i < siblings.count(); ++i)
+                    {
+                        const QRect rect = visualRect(siblings[i]->getModelIndex());
+                        if (event->pos().y() < rect.center().y())
+                        {
+                            slot = i;
+                            break;
+                        }
+                    }
+                    _dragInsertSlot = slot;
+                    _navigationStyle->setDropIndicator(parentNode->getModelIndex(), slot);
+                    viewport()->update();
+                    return;
+                }
+            }
+        }
+    }
     _doCompactToolTip();
     QTreeView::mouseMoveEvent(event);
 }
@@ -121,6 +184,32 @@ void ElaNavigationView::mouseDoubleClickEvent(QMouseEvent* event)
 void ElaNavigationView::mouseReleaseEvent(QMouseEvent* event)
 {
     QTreeView::mouseReleaseEvent(event);
+    if (event->button() == Qt::LeftButton && _isDraggingNode && _dragCandidateNode)
+    {
+        ElaNavigationNode* parentNode = _dragCandidateNode->getParentNode();
+        const int fromIndex = _dragCandidateNode->getRow();
+        const int siblingCount = parentNode ? parentNode->getChildrenNodes().count() : 0;
+        const QString key = _dragCandidateNode->getNodeKey();
+        int targetIndex = _dragInsertSlot > fromIndex ? _dragInsertSlot - 1 : _dragInsertSlot;
+        _isDraggingNode = false;
+        _dragCandidateNode = nullptr;
+        _dragInsertSlot = -1;
+        _navigationStyle->clearDropIndicator();
+        _navigationStyle->setPressIndex(QModelIndex());
+        viewport()->update();
+        if (siblingCount > 1)
+        {
+            targetIndex = std::clamp(targetIndex, 0, siblingCount - 1);
+            if (targetIndex != fromIndex)
+            {
+                Q_EMIT navigationNodeReorderRequested(key, targetIndex);
+            }
+        }
+        return;
+    }
+    _isDraggingNode = false;
+    _dragCandidateNode = nullptr;
+    _dragInsertSlot = -1;
     if (event->button() == Qt::LeftButton)
     {
         QModelIndex index = indexAt(event->pos());
