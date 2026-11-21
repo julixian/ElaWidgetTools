@@ -1,7 +1,7 @@
 import std;
 import mcpp;
 import mcpp.rules.qt;
-import tomlplusplus;
+import tomlkitpp;
 
 #include "../mcpp-qt.hpp"
 

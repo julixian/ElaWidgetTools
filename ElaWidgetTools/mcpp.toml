@@ -1,10 +1,12 @@
 [package]
 name = "ElaWidgetTools"
 version = "2.0.0"
+standard = "c++23"
+license = "MIT"
 
 [build-dependencies]
 mcpp.plugins = { version = "0.18.1", features = ["rules-qt"] }
-marzer.tomlplusplus = "3.4.0"
+julixian.tomlkitpp = "1.0.2"
 
 [build]
 default-profile = "release"
@@ -14,7 +16,11 @@ include_dirs = [".", "private", "Development", "Development/Command"]
 defines = ["ELAWIDGETTOOLS_LIBRARY"]
 
 [target.windows.build]
+defines = ["UNICODE", "_UNICODE", "WIN32", "NOMINMAX", "_CRT_SECURE_NO_WARNINGS", "_ENABLE_EXTENDED_ALIGNED_STORAGE"]
 ldflags = ["-ld3d11", "-ldxgi", "-luser32", "-lgdi32", "-ldwmapi", "-lshell32"]
+
+[target.macos.build]
+ldflags = ["-Wl,-headerpad_max_install_names"]
 
 [targets.ElaWidgetTools]
 kind = "shared"

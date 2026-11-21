@@ -1,7 +1,7 @@
 import std;
 import mcpp;
 import mcpp.rules.qt;
-import tomlplusplus;
+import tomlkitpp;
 
 #include "../mcpp-qt.hpp"
 
@@ -14,6 +14,10 @@ int main() {
     // GPP 通过环境变量指定隔离的安装目录；普通构建发布到根目录 out/ElaWidgetTools。
     mcpp::rerun_if_env_changed("ELAWIDGETTOOLS_INSTALL_DIR");
     const std::string_view installDirectory = mcpp::env_or("ELAWIDGETTOOLS_INSTALL_DIR");
+    // 作为其他工程的 mcpp 依赖构建且未指定安装目录时，由上游工程直接消费目标产物，不再写入本仓库 out/。
+    if (installDirectory.empty() && std::string_view(mcpp::graph_file()).empty()) {
+        return 0;
+    }
     const auto install = installDirectory.empty() ?
         fs::path(mcpp::manifest_dir()).parent_path() / "out" / "ElaWidgetTools" : fs::path(installDirectory);
     const std::string library = windows ? "ElaWidgetTools.dll" :
