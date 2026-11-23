@@ -40,6 +40,7 @@ public:
     bool getIsHasPageChild() const;
 
     void appendChildNode(ElaNavigationNode* childNode);
+    void insertChildNode(int index, ElaNavigationNode* childNode);
     void removeChildNode(ElaNavigationNode* childNode);
     void moveChildNode(int fromIndex, int toIndex);
 

@@ -160,6 +160,16 @@ ElaNavigationType::NodeResult ElaNavigationModel::addExpanderNode(const QString&
         return ElaNavigationType::NodeResult::TargetNodeInvalid;
     }
     ElaNavigationNode* parentNode = _nodesMap.value(targetExpanderKey);
+    return insertExpanderNode(expanderTitle, expanderKey, targetExpanderKey, parentNode->getChildrenNodes().count(), awesome);
+}
+
+ElaNavigationType::NodeResult ElaNavigationModel::insertExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, int insertIndex, ElaIconType::IconName awesome)
+{
+    if (!_nodesMap.contains(targetExpanderKey))
+    {
+        return ElaNavigationType::NodeResult::TargetNodeInvalid;
+    }
+    ElaNavigationNode* parentNode = _nodesMap.value(targetExpanderKey);
     if (!parentNode->getIsExpanderNode())
     {
         return ElaNavigationType::NodeResult::TargetNodeTypeError;
@@ -176,8 +186,9 @@ ElaNavigationType::NodeResult ElaNavigationModel::addExpanderNode(const QString&
     {
         node->setIsVisible(true);
     }
-    beginInsertRows(parentNode->getModelIndex(), parentNode->getChildrenNodes().count(), parentNode->getChildrenNodes().count());
-    parentNode->appendChildNode(node);
+    const int clampedIndex = std::clamp(insertIndex, 0, static_cast<int>(parentNode->getChildrenNodes().count()));
+    beginInsertRows(parentNode->getModelIndex(), clampedIndex, clampedIndex);
+    parentNode->insertChildNode(clampedIndex, node);
     _nodesMap.insert(node->getNodeKey(), node);
     endInsertRows();
     expanderKey = node->getNodeKey();
@@ -357,6 +368,15 @@ QStringList ElaNavigationModel::removeNavigationNode(const QString& nodeKey)
     {
         removeKeyList.append(node->getNodeKey());
     }
+    if (_pSelectedNode == node)
+    {
+        _pSelectedNode = nullptr;
+    }
+    if (_pSelectedExpandedNode == node)
+    {
+        _pSelectedExpandedNode = nullptr;
+    }
+    Q_EMIT nodeAboutToBeRemoved(node);
     _nodesMap.remove(node->getNodeKey());
     int removeRow = parentNode->getChildrenNodes().indexOf(node);
     beginRemoveRows(parentNode->getModelIndex(), removeRow, removeRow);
@@ -368,35 +388,81 @@ QStringList ElaNavigationModel::removeNavigationNode(const QString& nodeKey)
 
 bool ElaNavigationModel::movePageNode(const QString& nodeKey, int targetIndex, int* outFromIndex, int* outToIndex)
 {
+    return moveNode(nodeKey, QString(), targetIndex, nullptr, nullptr, outFromIndex, outToIndex);
+}
+
+bool ElaNavigationModel::moveNode(const QString& nodeKey, const QString& targetParentKey, int targetIndex, QString* outFromParentKey, QString* outToParentKey, int* outFromIndex, int* outToIndex)
+{
     if (!_nodesMap.contains(nodeKey))
     {
         return false;
     }
     ElaNavigationNode* node = _nodesMap.value(nodeKey);
-    if (!node || node->getIsExpanderNode() || node->getIsCategoryNode())
+    if (!node || node->getIsRootNode() || node->getIsCategoryNode())
     {
         return false;
     }
-    ElaNavigationNode* parentNode = node->getParentNode();
-    if (!parentNode || !parentNode->getIsExpanderNode() || parentNode->getIsRootNode())
+    ElaNavigationNode* sourceParent = node->getParentNode();
+    if (!sourceParent || !sourceParent->getIsExpanderNode() || sourceParent->getIsRootNode())
     {
         return false;
     }
-    const int count = parentNode->getChildrenNodes().count();
-    if (count <= 1)
+    ElaNavigationNode* destParent = targetParentKey.isEmpty() ? sourceParent : _nodesMap.value(targetParentKey, nullptr);
+    if (!destParent || !destParent->getIsExpanderNode() || destParent->getIsRootNode())
     {
         return false;
     }
-    targetIndex = std::clamp(targetIndex, 0, count - 1);
-    const int fromIndex = parentNode->getChildrenNodes().indexOf(node);
-    if (fromIndex < 0 || fromIndex == targetIndex)
+    if (node == destParent || node->getIsChildNode(destParent))
     {
         return false;
     }
-    const int destRow = targetIndex > fromIndex ? targetIndex + 1 : targetIndex;
-    beginMoveRows(parentNode->getModelIndex(), fromIndex, fromIndex, parentNode->getModelIndex(), destRow);
-    parentNode->moveChildNode(fromIndex, targetIndex);
-    endMoveRows();
+    // Nested expanders (categories) may only reorder within their own parent, never nest into another expander.
+    if (node->getIsExpanderNode() && destParent != sourceParent)
+    {
+        return false;
+    }
+    const int fromIndex = sourceParent->getChildrenNodes().indexOf(node);
+    if (fromIndex < 0)
+    {
+        return false;
+    }
+    if (destParent == sourceParent)
+    {
+        const int count = sourceParent->getChildrenNodes().count();
+        if (count <= 1)
+        {
+            return false;
+        }
+        targetIndex = std::clamp(targetIndex, 0, count - 1);
+        if (fromIndex == targetIndex)
+        {
+            return false;
+        }
+        const int destRow = targetIndex > fromIndex ? targetIndex + 1 : targetIndex;
+        beginMoveRows(sourceParent->getModelIndex(), fromIndex, fromIndex, destParent->getModelIndex(), destRow);
+        sourceParent->moveChildNode(fromIndex, targetIndex);
+        endMoveRows();
+    }
+    else
+    {
+        const int destCount = destParent->getChildrenNodes().count();
+        targetIndex = std::clamp(targetIndex, 0, destCount);
+        beginMoveRows(sourceParent->getModelIndex(), fromIndex, fromIndex, destParent->getModelIndex(), targetIndex);
+        sourceParent->removeChildNode(node);
+        node->setParentNode(destParent);
+        destParent->insertChildNode(targetIndex, node);
+        node->setDepth(destParent->getDepth() + 1);
+        node->setIsVisible(destParent->getIsVisible() && destParent->getIsExpanded());
+        endMoveRows();
+    }
+    if (outFromParentKey)
+    {
+        *outFromParentKey = sourceParent->getNodeKey();
+    }
+    if (outToParentKey)
+    {
+        *outToParentKey = destParent->getNodeKey();
+    }
     if (outFromIndex)
     {
         *outFromIndex = fromIndex;

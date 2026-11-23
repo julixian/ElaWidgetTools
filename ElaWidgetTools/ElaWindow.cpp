@@ -65,7 +65,11 @@ ElaWindow::ElaWindow(QWidget* parent)
     connect(d->_navigationBar, &ElaNavigationBar::navigationNodeRemoved, d, &ElaWindowPrivate::onNavigationNodeRemoved);
     // 在新窗口打开
     connect(d->_navigationBar, &ElaNavigationBar::pageOpenInNewWindow, this, &ElaWindow::pageOpenInNewWindow);
+    connect(d->_navigationBar, &ElaNavigationBar::pNavigationBarWidthChanged, this, &ElaWindow::pNavigationBarWidthChanged);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationBarWidthDragFinished, this, &ElaWindow::navigationBarWidthDragFinished);
     connect(d->_navigationBar, &ElaNavigationBar::navigationNodeMoved, this, &ElaWindow::navigationNodeMoved);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationNodeReparented, this, &ElaWindow::navigationNodeReparented);
+    connect(d->_navigationBar, &ElaNavigationBar::navigationNodeExpandedChanged, this, &ElaWindow::navigationNodeExpandedChanged);
     connect(d->_navigationBar, &ElaNavigationBar::navigationNodeContextMenuRequested, this, &ElaWindow::navigationNodeContextMenuRequested);
     connect(d->_navigationBar, &ElaNavigationBar::navigationNodeKeyPointsChanged, this, &ElaWindow::navigationNodeKeyPointsChanged);
 
@@ -257,13 +261,24 @@ void ElaWindow::setNavigationBarWidth(int navigationBarWidth)
 {
     Q_D(ElaWindow);
     d->_navigationBar->setNavigationBarWidth(navigationBarWidth);
-    Q_EMIT pNavigationBarWidthChanged();
 }
 
 int ElaWindow::getNavigationBarWidth() const
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->getNavigationBarWidth();
+}
+
+void ElaWindow::setNavigationBarMinimumWidth(int minWidth)
+{
+    Q_D(ElaWindow);
+    d->_navigationBar->setNavigationBarMinimumWidth(minWidth);
+}
+
+int ElaWindow::getNavigationBarMinimumWidth() const
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->getNavigationBarMinimumWidth();
 }
 
 void ElaWindow::setCurrentStackIndex(int currentStackIndex)
@@ -410,6 +425,12 @@ ElaNavigationType::NodeResult ElaWindow::addExpanderNode(const QString& expander
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->addExpanderNode(expanderTitle, expanderKey, targetExpanderKey, awesome);
+}
+
+ElaNavigationType::NodeResult ElaWindow::insertExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, int insertIndex, ElaIconType::IconName awesome) const
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->insertExpanderNode(expanderTitle, expanderKey, targetExpanderKey, insertIndex, awesome);
 }
 
 ElaNavigationType::NodeResult ElaWindow::addPageNode(const QString& pageTitle, QWidget* page, ElaIconType::IconName awesome)
@@ -582,10 +603,34 @@ void ElaWindow::setNodeReorderable(const QString& nodeKey, bool isReorderable)
     d->_navigationBar->setNodeReorderable(nodeKey, isReorderable);
 }
 
+void ElaWindow::setNavigationNodeCrossContainerDragEnabled(const QString& expanderKey, bool enabled)
+{
+    Q_D(ElaWindow);
+    d->_navigationBar->setNodeCrossContainerDragEnabled(expanderKey, enabled);
+}
+
 bool ElaWindow::moveNavigationNode(const QString& nodeKey, int targetIndex)
 {
     Q_D(ElaWindow);
     return d->_navigationBar->moveNode(nodeKey, targetIndex);
+}
+
+bool ElaWindow::moveNavigationNode(const QString& nodeKey, const QString& targetParentKey, int targetIndex)
+{
+    Q_D(ElaWindow);
+    return d->_navigationBar->moveNode(nodeKey, targetParentKey, targetIndex);
+}
+
+QString ElaWindow::getNavigationNodeParentKey(const QString& nodeKey) const
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->getNodeParentKey(nodeKey);
+}
+
+QStringList ElaWindow::getNavigationNodeChildrenKeys(const QString& parentKey) const
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->getNodeChildrenKeys(parentKey);
 }
 
 void ElaWindow::setNavigationNodeTitle(const QString& nodeKey, const QString& nodeTitle)
@@ -737,6 +782,7 @@ bool ElaWindow::eventFilter(QObject* watched, QEvent* event)
     case QEvent::Resize:
     {
         d->_doNavigationDisplayModeChange();
+        d->_navigationBar->syncWidthToParent();
         break;
     }
     default:

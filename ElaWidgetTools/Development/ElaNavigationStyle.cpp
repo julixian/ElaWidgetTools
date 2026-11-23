@@ -117,6 +117,32 @@ void ElaNavigationStyle::clearDropIndicator()
     _dropIndicatorRow = -1;
 }
 
+void ElaNavigationStyle::clearNodeReferences(ElaNavigationNode* node)
+{
+    if (!node)
+    {
+        return;
+    }
+    if (_lastSelectedNode == node)
+    {
+        _lastSelectMarkTopAnimation->stop();
+        _lastSelectMarkBottomAnimation->stop();
+        _selectMarkTopAnimation->stop();
+        _selectMarkBottomAnimation->stop();
+        _lastSelectedNode = nullptr;
+        _isSelectMarkDisplay = true;
+    }
+    if (_opacityAnimationTargetNode == node)
+    {
+        _opacityAnimationTargetNode = nullptr;
+        _pOpacity = 1;
+    }
+    if (_expandAnimationTargetNode == node)
+    {
+        _expandAnimationTargetNode = nullptr;
+    }
+}
+
 void ElaNavigationStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const
 {
     switch (element)
@@ -300,7 +326,7 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
             QString text = painter->fontMetrics().elidedText(node->getNodeTitle(), Qt::ElideRight, textRect.width());
             painter->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, text);
 
-            if (viewWidth > _pNavigationView->getNavigationBarPrivate()->_pNavigationBarWidth - _indicatorIconAreaWidth)
+            if (viewWidth > _pNavigationView->getNavigationBarPrivate()->_effectiveNavigationBarWidth() - _indicatorIconAreaWidth)
             {
                 // 展开图标 KeyPoints
                 if (node->getIsExpanderNode())
@@ -637,9 +663,13 @@ bool ElaNavigationStyle::_compareItemY(ElaNavigationNode* node1, ElaNavigationNo
                 if (node1Depth < node2Depth)
                 {
                     ElaNavigationNode* node2ParentNode = node2->getParentNode();
-                    while (node2ParentNode->getDepth() != node1Depth)
+                    while (node2ParentNode && node2ParentNode->getDepth() != node1Depth)
                     {
                         node2ParentNode = node2ParentNode->getParentNode();
+                    }
+                    if (!node2ParentNode)
+                    {
+                        return false;
                     }
                     // 父子节点关系
                     if (node1 == node2ParentNode)
@@ -658,9 +688,13 @@ bool ElaNavigationStyle::_compareItemY(ElaNavigationNode* node1, ElaNavigationNo
                 else
                 {
                     ElaNavigationNode* node1ParentNode = node1->getParentNode();
-                    while (node1ParentNode->getDepth() != node2Depth)
+                    while (node1ParentNode && node1ParentNode->getDepth() != node2Depth)
                     {
                         node1ParentNode = node1ParentNode->getParentNode();
+                    }
+                    if (!node1ParentNode)
+                    {
+                        return false;
                     }
                     if (node2 == node1ParentNode)
                     {

@@ -16,12 +16,138 @@
 #include "private/ElaNavigationBarPrivate.h"
 #include "private/ElaSuggestBoxPrivate.h"
 #include <QEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
 #include <QScroller>
 #include <QVBoxLayout>
+#include <algorithm>
+
+class ElaNavigationBarResizeHandle : public QWidget
+{
+public:
+    ElaNavigationBarResizeHandle(ElaNavigationBar* bar, ElaNavigationBarPrivate* d)
+        : QWidget(bar), _bar(bar), _d(d)
+    {
+        setCursor(Qt::SizeHorCursor);
+        setMouseTracking(true);
+        setAttribute(Qt::WA_Hover, true);
+    }
+
+protected:
+    void enterEvent(
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QEnterEvent* event
+#else
+        QEvent* event
+#endif
+        ) override
+    {
+        _isHovered = true;
+        update();
+        QWidget::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent* event) override
+    {
+        _isHovered = false;
+        update();
+        QWidget::leaveEvent(event);
+    }
+
+    void mousePressEvent(QMouseEvent* event) override
+    {
+        if (event->button() == Qt::LeftButton &&
+            _d->_currentDisplayMode == ElaNavigationType::NavigationDisplayMode::Maximal &&
+            !_d->_isFloating)
+        {
+            _isDragging = true;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            _dragStartGlobalX = event->globalPosition().toPoint().x();
+#else
+            _dragStartGlobalX = event->globalPos().x();
+#endif
+            _dragStartWidth = _bar->width();
+            update();
+            event->accept();
+            return;
+        }
+        QWidget::mousePressEvent(event);
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        if (_isDragging)
+        {
+            if (!(event->buttons() & Qt::LeftButton))
+            {
+                _isDragging = false;
+                update();
+                return;
+            }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            const int globalX = event->globalPosition().toPoint().x();
+#else
+            const int globalX = event->globalPos().x();
+#endif
+            const int targetWidth = _d->_clampedNavigationBarWidth(_dragStartWidth + (globalX - _dragStartGlobalX));
+            if (targetWidth != _bar->width() || targetWidth != _d->_pNavigationBarWidth)
+            {
+                _d->_pNavigationBarWidth = targetWidth;
+                _bar->setFixedWidth(targetWidth);
+                _d->_navigationView->setColumnWidth(0, _d->_navigationView->viewport()->width());
+                Q_EMIT _bar->pNavigationBarWidthChanged();
+            }
+            event->accept();
+            return;
+        }
+        QWidget::mouseMoveEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override
+    {
+        if (_isDragging && event->button() == Qt::LeftButton)
+        {
+            _isDragging = false;
+            update();
+            Q_EMIT _bar->navigationBarWidthDragFinished(_d->_pNavigationBarWidth);
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
+    }
+
+    void paintEvent(QPaintEvent* event) override
+    {
+        Q_UNUSED(event);
+        if (!_isHovered && !_isDragging)
+        {
+            return;
+        }
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        QColor color = ElaThemeColor(_d->_themeMode, PrimaryNormal);
+        if (!_isDragging)
+        {
+            color.setAlpha(140);
+        }
+        painter.setBrush(color);
+        const qreal lineX = (width() - 2.0) / 2.0;
+        painter.drawRoundedRect(QRectF(lineX, 8.0, 2.0, std::max(0.0, height() - 16.0)), 1.0, 1.0);
+    }
+
+private:
+    ElaNavigationBar* _bar{nullptr};
+    ElaNavigationBarPrivate* _d{nullptr};
+    bool _isHovered{false};
+    bool _isDragging{false};
+    int _dragStartGlobalX{0};
+    int _dragStartWidth{0};
+};
+
 ELA_PROPERTY_Q_CPP(ElaNavigationBar, bool, IsTransparent)
 ELA_PROPERTY_Q_CPP(ElaNavigationBar, bool, IsAllowPageOpenInNewWindow)
 ElaNavigationBar::ElaNavigationBar(QWidget* parent)
@@ -30,6 +156,7 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
     Q_D(ElaNavigationBar);
     d->q_ptr = this;
     d->_pIsAllowPageOpenInNewWindow = true;
+    d->_pNavigationBarMinimumWidth = 180;
     d->_pNavigationBarWidth = 300;
     setFixedWidth(300);
     d->_pIsTransparent = true;
@@ -37,6 +164,7 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
     //用户卡片
     d->_userCard = new ElaInteractiveCard(this);
     d->_userCard->setMinimumWidth(0);
+    d->_userCard->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     d->_userCard->setCardPixmap(QPixmap(":/include/Image/Cirno.jpg"));
     d->_userCard->setTitle("Ela Tool");
     d->_userCard->setSubTitle("Liniyous@gmail.com");
@@ -64,7 +192,9 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
 
     // 导航模型
     d->_navigationModel = new ElaNavigationModel(this);
+    connect(d->_navigationModel, &ElaNavigationModel::nodeAboutToBeRemoved, d, &ElaNavigationBarPrivate::onNodeAboutToBeRemoved);
     d->_navigationView = new ElaNavigationView(this);
+    d->_navigationView->setMinimumWidth(0);
     d->_navigationView->setNavigationBarPrivate(d);
     d->_navigationView->setModel(d->_navigationModel);
     connect(d->_navigationView, &ElaNavigationView::navigationClicked, this, [=](const QModelIndex& index) {
@@ -74,10 +204,18 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
     connect(d->_navigationView, &ElaNavigationView::navigationNodeReorderRequested, this, [this](const QString& nodeKey, int targetIndex) {
         moveNode(nodeKey, targetIndex);
     });
+    connect(d->_navigationView, &ElaNavigationView::navigationNodeReparentRequested, this,
+        [this](const QString& nodeKey, const QString& targetParentKey, int targetIndex, bool expandTargetParent) {
+            if (moveNode(nodeKey, targetParentKey, targetIndex) && expandTargetParent)
+            {
+                expandNode(targetParentKey);
+            }
+        });
     connect(d->_navigationView, &ElaNavigationView::navigationNodeContextMenuRequested, this, &ElaNavigationBar::navigationNodeContextMenuRequested);
 
     // 页脚
     d->_footerView = new ElaBaseListView(this);
+    d->_footerView->setMinimumWidth(0);
     d->_footerView->setFixedHeight(0);
     d->_footerModel = new ElaFooterModel(this);
     d->_footerView->setModel(d->_footerModel);
@@ -100,18 +238,26 @@ ElaNavigationBar::ElaNavigationBar(QWidget* parent)
         d->onFooterViewClicked(index);
     });
 
-    QVBoxLayout* mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->setAlignment(Qt::AlignLeft);
-    mainLayout->setSpacing(0);
-    mainLayout->addLayout(d->_userCardLayout);
-    mainLayout->addWidget(d->_navigationView);
-    mainLayout->addWidget(d->_footerView);
+    d->_mainLayout = new QVBoxLayout(this);
+    d->_mainLayout->setContentsMargins(0, 0, 4, 0);
+    d->_mainLayout->setAlignment(Qt::AlignLeft);
+    d->_mainLayout->setSpacing(0);
+    d->_mainLayout->addLayout(d->_userCardLayout);
+    d->_mainLayout->addWidget(d->_navigationView);
+    d->_mainLayout->addWidget(d->_footerView);
+
+    d->_resizeHandle = new ElaNavigationBarResizeHandle(this, d);
+    d->_updateResizeHandleState();
+    d->_updateResizeHandleGeometry();
 
     // 主题设置
     d->_themeMode = eTheme->getThemeMode();
     connect(eTheme, &ElaTheme::themeModeChanged, this, [=](ElaThemeType::ThemeMode themeMode) {
         d->_themeMode = themeMode;
+        if (d->_resizeHandle)
+        {
+            d->_resizeHandle->update();
+        }
     });
 }
 
@@ -122,15 +268,15 @@ ElaNavigationBar::~ElaNavigationBar()
 void ElaNavigationBar::setNavigationBarWidth(int navigationBarWidth)
 {
     Q_D(ElaNavigationBar);
-    if (navigationBarWidth < 180)
-    {
-        navigationBarWidth = 180;
-    }
+    const int minWidth = std::max(180, d->_pNavigationBarMinimumWidth);
+    navigationBarWidth = std::clamp(navigationBarWidth, minWidth, 560);
+    d->_pNavigationBarWidth = navigationBarWidth;
     if (d->_currentDisplayMode == ElaNavigationType::NavigationDisplayMode::Maximal)
     {
-        setFixedWidth(navigationBarWidth);
+        const int effectiveWidth = d->_effectiveNavigationBarWidth();
+        setFixedWidth(effectiveWidth);
+        d->_navigationView->setColumnWidth(0, d->_navigationView->viewport()->width());
     }
-    d->_pNavigationBarWidth = navigationBarWidth;
     Q_EMIT pNavigationBarWidthChanged();
 }
 
@@ -138,6 +284,52 @@ int ElaNavigationBar::getNavigationBarWidth() const
 {
     Q_D(const ElaNavigationBar);
     return d->_pNavigationBarWidth;
+}
+
+void ElaNavigationBar::setNavigationBarMinimumWidth(int minWidth)
+{
+    Q_D(ElaNavigationBar);
+    minWidth = std::max(180, minWidth);
+    d->_pNavigationBarMinimumWidth = minWidth;
+    if (d->_pNavigationBarWidth < minWidth)
+    {
+        setNavigationBarWidth(minWidth);
+    }
+    else
+    {
+        syncWidthToParent();
+    }
+}
+
+int ElaNavigationBar::getNavigationBarMinimumWidth() const
+{
+    Q_D(const ElaNavigationBar);
+    return d->_pNavigationBarMinimumWidth;
+}
+
+void ElaNavigationBar::syncWidthToParent()
+{
+    Q_D(ElaNavigationBar);
+    if (d->_currentDisplayMode == ElaNavigationType::NavigationDisplayMode::Maximal && !d->_isFloating)
+    {
+        const int effectiveWidth = d->_effectiveNavigationBarWidth();
+        if (width() != effectiveWidth)
+        {
+            setFixedWidth(effectiveWidth);
+            d->_navigationView->setColumnWidth(0, d->_navigationView->viewport()->width());
+        }
+    }
+}
+
+void ElaNavigationBar::setIsFloating(bool isFloating)
+{
+    Q_D(ElaNavigationBar);
+    if (d->_isFloating == isFloating)
+    {
+        return;
+    }
+    d->_isFloating = isFloating;
+    d->_updateResizeHandleState();
 }
 
 void ElaNavigationBar::setUserInfoCardVisible(bool isVisible)
@@ -201,6 +393,26 @@ ElaNavigationType::NodeResult ElaNavigationBar::addExpanderNode(const QString& e
     {
         d->_initNodeModelIndex(QModelIndex());
         d->_resetNodeSelected();
+        if (ElaNavigationNode* node = d->_navigationModel->getNavigationNode(expanderKey))
+        {
+            d->_rebuildCompactMenu(node->getOriginalNode());
+        }
+    }
+    return result;
+}
+
+ElaNavigationType::NodeResult ElaNavigationBar::insertExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, int insertIndex, ElaIconType::IconName awesome)
+{
+    Q_D(ElaNavigationBar);
+    ElaNavigationType::NodeResult result = d->_navigationModel->insertExpanderNode(expanderTitle, expanderKey, targetExpanderKey, insertIndex, awesome);
+    if (result == ElaNavigationType::Success)
+    {
+        d->_initNodeModelIndex(QModelIndex());
+        d->_resetNodeSelected();
+        if (ElaNavigationNode* node = d->_navigationModel->getNavigationNode(expanderKey))
+        {
+            d->_rebuildCompactMenu(node->getOriginalNode());
+        }
     }
     return result;
 }
@@ -264,25 +476,9 @@ ElaNavigationType::NodeResult ElaNavigationBar::addPageNode(const QString& pageT
         d->_pageNewWindowCountMap.insert(pageKey, 0);
         ElaNavigationNode* node = d->_navigationModel->getNavigationNode(pageKey);
         ElaNavigationNode* originalNode = node->getOriginalNode();
-        if (d->_compactMenuMap.contains(originalNode))
-        {
-            ElaMenu* menu = d->_compactMenuMap.value(originalNode);
-            QAction* action = menu->addElaIconAction(node->getAwesome(), node->getNodeTitle());
-            connect(action, &QAction::triggered, this, [=]() {
-                d->onTreeViewClicked(node->getModelIndex());
-            });
-        }
-        else
-        {
-            ElaMenu* menu = new ElaMenu(const_cast<ElaNavigationBar*>(this));
-            QAction* action = menu->addElaIconAction(node->getAwesome(), node->getNodeTitle());
-            connect(action, &QAction::triggered, this, [=]() {
-                d_ptr->onTreeViewClicked(node->getModelIndex());
-            });
-            d_ptr->_compactMenuMap.insert(originalNode, menu);
-        }
         d_ptr->_addStackedPage(page, pageKey);
         d->_initNodeModelIndex(QModelIndex());
+        d->_rebuildCompactMenu(originalNode);
         d->_resetNodeSelected();
     }
     return result;
@@ -307,25 +503,9 @@ ElaNavigationType::NodeResult ElaNavigationBar::addPageNode(const QString& pageT
         d->_pageNewWindowCountMap.insert(pageKey, 0);
         ElaNavigationNode* node = d_ptr->_navigationModel->getNavigationNode(pageKey);
         ElaNavigationNode* originalNode = node->getOriginalNode();
-        if (d_ptr->_compactMenuMap.contains(originalNode))
-        {
-            ElaMenu* menu = d_ptr->_compactMenuMap.value(originalNode);
-            QAction* action = menu->addElaIconAction(node->getAwesome(), node->getNodeTitle());
-            connect(action, &QAction::triggered, this, [=]() {
-                d_ptr->onTreeViewClicked(node->getModelIndex());
-            });
-        }
-        else
-        {
-            ElaMenu* menu = new ElaMenu(const_cast<ElaNavigationBar*>(this));
-            QAction* action = menu->addElaIconAction(node->getAwesome(), node->getNodeTitle());
-            connect(action, &QAction::triggered, this, [=]() {
-                d_ptr->onTreeViewClicked(node->getModelIndex());
-            });
-            d_ptr->_compactMenuMap.insert(originalNode, menu);
-        }
         d_ptr->_addStackedPage(page, pageKey);
         d->_initNodeModelIndex(QModelIndex());
+        d->_rebuildCompactMenu(originalNode);
         d->_resetNodeSelected();
     }
     return result;
@@ -379,7 +559,7 @@ bool ElaNavigationBar::getNodeIsExpanded(const QString& expanderKey) const
     {
         return false;
     }
-    return d->_navigationView->isExpanded(node->getModelIndex());
+    return node->getIsExpanded();
 }
 
 void ElaNavigationBar::expandNode(const QString& expanderKey)
@@ -388,6 +568,22 @@ void ElaNavigationBar::expandNode(const QString& expanderKey)
     ElaNavigationNode* node = d->_navigationModel->getNavigationNode(expanderKey);
     if (!node || !node->getIsExpanderNode())
     {
+        return;
+    }
+    if (d->_currentDisplayMode == ElaNavigationType::Compact)
+    {
+        if (node->getParentNode() && node->getParentNode()->getIsRootNode())
+        {
+            if (!d->_lastExpandedNodesList.contains(node))
+            {
+                d->_lastExpandedNodesList.append(node);
+            }
+        }
+        else
+        {
+            node->setIsExpanded(true);
+            d->_navigationView->setExpanded(node->getModelIndex(), true);
+        }
         return;
     }
     d->_expandOrCollapseExpanderNode(node, true);
@@ -400,6 +596,19 @@ void ElaNavigationBar::collapseNode(const QString& expanderKey)
     ElaNavigationNode* node = d->_navigationModel->getNavigationNode(expanderKey);
     if (!node || !node->getIsExpanderNode())
     {
+        return;
+    }
+    if (d->_currentDisplayMode == ElaNavigationType::Compact)
+    {
+        if (node->getParentNode() && node->getParentNode()->getIsRootNode())
+        {
+            d->_lastExpandedNodesList.removeAll(node);
+        }
+        else
+        {
+            node->setIsExpanded(false);
+            d->_navigationView->setExpanded(node->getModelIndex(), false);
+        }
         return;
     }
     d->_expandOrCollapseExpanderNode(node, false);
@@ -437,6 +646,9 @@ void ElaNavigationBar::removeNode(const QString& nodeKey)
         }
         else
         {
+            const QString originalKey = (node->getParentNode() && !node->getParentNode()->getIsRootNode())
+                ? node->getOriginalNode()->getNodeKey()
+                : QString();
             QStringList removeKeyList = d->_navigationModel->removeNavigationNode(nodeKey);
             d->_initNodeModelIndex(QModelIndex());
             for (const auto& removeKey: removeKeyList)
@@ -445,6 +657,14 @@ void ElaNavigationBar::removeNode(const QString& nodeKey)
                 d->_pageNewWindowCountMap.remove(removeKey);
                 Q_EMIT navigationNodeRemoved(ElaNavigationType::PageNode, removeKey);
             }
+            if (!originalKey.isEmpty())
+            {
+                if (ElaNavigationNode* originalNode = d->_navigationModel->getNavigationNode(originalKey))
+                {
+                    d->_rebuildCompactMenu(originalNode);
+                }
+            }
+            d->_resetNodeSelected();
             d->_navigationView->setSpinnerActive(d->_navigationModel->hasAnyRunningNode());
         }
     }
@@ -524,27 +744,93 @@ void ElaNavigationBar::setNodeReorderable(const QString& nodeKey, bool isReorder
 {
     Q_D(ElaNavigationBar);
     ElaNavigationNode* node = d->_navigationModel->getNavigationNode(nodeKey);
-    if (!node || node->getIsExpanderNode() || node->getIsCategoryNode())
+    if (!node || node->getIsCategoryNode() || node->getIsRootNode())
+    {
+        return;
+    }
+    if (node->getIsExpanderNode() && (!node->getParentNode() || node->getParentNode()->getIsRootNode()))
     {
         return;
     }
     node->setIsReorderable(isReorderable);
 }
 
-bool ElaNavigationBar::moveNode(const QString& nodeKey, int targetIndex)
+void ElaNavigationBar::setNodeCrossContainerDragEnabled(const QString& expanderKey, bool enabled)
 {
     Q_D(ElaNavigationBar);
+    if (enabled)
+    {
+        d->_crossContainerDragRoots.insert(expanderKey);
+    }
+    else
+    {
+        d->_crossContainerDragRoots.remove(expanderKey);
+    }
+}
+
+bool ElaNavigationBar::moveNode(const QString& nodeKey, int targetIndex)
+{
+    return moveNode(nodeKey, QString(), targetIndex);
+}
+
+bool ElaNavigationBar::moveNode(const QString& nodeKey, const QString& targetParentKey, int targetIndex)
+{
+    Q_D(ElaNavigationBar);
+    QString fromParentKey;
+    QString toParentKey;
     int fromIndex = -1;
     int toIndex = -1;
-    if (!d->_navigationModel->movePageNode(nodeKey, targetIndex, &fromIndex, &toIndex))
+    if (!d->_navigationModel->moveNode(nodeKey, targetParentKey, targetIndex, &fromParentKey, &toParentKey, &fromIndex, &toIndex))
     {
         return false;
     }
     d->_initNodeModelIndex(QModelIndex());
+    if (ElaNavigationNode* movedNode = d->_navigationModel->getNavigationNode(nodeKey))
+    {
+        if (movedNode->getParentNode())
+        {
+            d->_syncTreeExpandState(movedNode->getParentNode());
+        }
+        d->_rebuildCompactMenu(movedNode->getOriginalNode());
+    }
     d->_resetNodeSelected();
     d->_navigationView->viewport()->update();
-    Q_EMIT navigationNodeMoved(nodeKey, fromIndex, toIndex);
+    Q_EMIT navigationNodeReparented(nodeKey, fromParentKey, toParentKey, fromIndex, toIndex);
+    if (fromParentKey == toParentKey)
+    {
+        Q_EMIT navigationNodeMoved(nodeKey, fromIndex, toIndex);
+    }
     return true;
+}
+
+QString ElaNavigationBar::getNodeParentKey(const QString& nodeKey) const
+{
+    Q_D(const ElaNavigationBar);
+    ElaNavigationNode* node = d->_navigationModel->getNavigationNode(nodeKey);
+    if (!node || !node->getParentNode() || node->getParentNode()->getIsRootNode())
+    {
+        return {};
+    }
+    return node->getParentNode()->getNodeKey();
+}
+
+QStringList ElaNavigationBar::getNodeChildrenKeys(const QString& parentKey) const
+{
+    Q_D(const ElaNavigationBar);
+    QStringList keys;
+    ElaNavigationNode* parentNode = d->_navigationModel->getNavigationNode(parentKey);
+    if (!parentNode)
+    {
+        return keys;
+    }
+    for (ElaNavigationNode* child: parentNode->getChildrenNodes())
+    {
+        if (child)
+        {
+            keys.append(child->getNodeKey());
+        }
+    }
+    return keys;
 }
 
 void ElaNavigationBar::setNodeTitle(const QString& nodeKey, const QString& nodeTitle)
@@ -560,6 +846,11 @@ void ElaNavigationBar::setNodeTitle(const QString& nodeKey, const QString& nodeT
         return;
     }
     node->setNodeTitle(nodeTitle);
+    if (!node->getIsFooterNode() && !node->getIsCategoryNode() && node->getParentNode() && !node->getParentNode()->getIsRootNode())
+    {
+        d->_rebuildCompactMenu(node->getOriginalNode());
+    }
+    d->_navigationView->viewport()->update();
     update();
 }
 
@@ -619,6 +910,7 @@ void ElaNavigationBar::setDisplayMode(ElaNavigationType::NavigationDisplayMode d
         d->_navigationModel->setIsMaximalMode(false);
     }
     d->_doComponentAnimation(displayMode, isAnimation);
+    d->_updateResizeHandleState();
     d->_raiseNavigationBar();
 }
 
@@ -667,4 +959,19 @@ void ElaNavigationBar::paintEvent(QPaintEvent* event)
         painter.restore();
     }
     QWidget::paintEvent(event);
+}
+
+void ElaNavigationBar::resizeEvent(QResizeEvent* event)
+{
+    Q_D(ElaNavigationBar);
+    QWidget::resizeEvent(event);
+    d->_updateResizeHandleGeometry();
+    if (d->_currentDisplayMode == ElaNavigationType::NavigationDisplayMode::Maximal && d->_navigationView)
+    {
+        d->_navigationView->setColumnWidth(0, d->_navigationView->viewport()->width());
+        if (d->_userCard)
+        {
+            d->_userCard->update();
+        }
+    }
 }

@@ -32,6 +32,7 @@ void ElaWindowPrivate::onNavigationButtonClicked()
     {
         _isNavigationDisplayModeChanged = false;
         _resetWindowLayout(true);
+        _navigationBar->setIsFloating(true);
         _navigationBar->setIsTransparent(false);
         _navigationBar->setDisplayMode(ElaNavigationType::Maximal, false);
         _navigationBar->move(-_navigationBar->width(), _navigationBar->pos().y());
@@ -284,6 +285,7 @@ void ElaWindowPrivate::_resetWindowLayout(bool isAnimation)
     {
         if (_centerLayout->count() == 0)
         {
+            _navigationBar->setIsFloating(false);
             _navigationBar->setIsTransparent(true);
             _navigationBar->setDisplayMode(ElaNavigationType::Minimal, false);
             _centerLayout->addWidget(_navigationBar);

@@ -37,6 +37,8 @@ public:
     Q_REQUIRED_RESULT bool getIsNavigationBarEnable() const;
     void setNavigationBarWidth(int navigationBarWidth);
     Q_REQUIRED_RESULT int getNavigationBarWidth() const;
+    void setNavigationBarMinimumWidth(int minWidth);
+    Q_REQUIRED_RESULT int getNavigationBarMinimumWidth() const;
     void setCurrentStackIndex(int currentStackIndex);
     Q_REQUIRED_RESULT int getCurrentStackIndex() const;
     void setNavigationBarDisplayMode(ElaNavigationType::NavigationDisplayMode navigationBarDisplayMode);
@@ -61,6 +63,7 @@ public:
     void setUserInfoCardSubTitle(const QString& subTitle);
     ElaNavigationType::NodeResult addExpanderNode(const QString& expanderTitle, QString& expanderKey, ElaIconType::IconName awesome = ElaIconType::None) const;
     ElaNavigationType::NodeResult addExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, ElaIconType::IconName awesome = ElaIconType::None) const;
+    ElaNavigationType::NodeResult insertExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, int insertIndex, ElaIconType::IconName awesome = ElaIconType::None) const;
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QWidget* page, ElaIconType::IconName awesome = ElaIconType::None);
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QWidget* page, int keyPoints, ElaIconType::IconName awesome = ElaIconType::None);
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QWidget* page, const QString& targetExpanderKey, ElaIconType::IconName awesome = ElaIconType::None);
@@ -85,7 +88,11 @@ public:
 
     void setNodeRunningState(const QString& nodeKey, bool isRunning, qreal progress = -1.0);
     void setNodeReorderable(const QString& nodeKey, bool isReorderable);
+    void setNavigationNodeCrossContainerDragEnabled(const QString& expanderKey, bool enabled);
     bool moveNavigationNode(const QString& nodeKey, int targetIndex);
+    bool moveNavigationNode(const QString& nodeKey, const QString& targetParentKey, int targetIndex);
+    QString getNavigationNodeParentKey(const QString& nodeKey) const;
+    QStringList getNavigationNodeChildrenKeys(const QString& parentKey) const;
 
     void setNavigationNodeTitle(const QString& nodeKey, const QString& nodeTitle);
     QString getNavigationNodeTitle(const QString& nodeKey) const;
@@ -122,6 +129,7 @@ Q_SIGNALS:
     Q_SIGNAL void pIsAllowPageOpenInNewWindowChanged();
     Q_SIGNAL void pIsNavigationBarEnableChanged();
     Q_SIGNAL void pNavigationBarWidthChanged();
+    Q_SIGNAL void navigationBarWidthDragFinished(int width);
     Q_SIGNAL void pCurrentStackIndexChanged();
     Q_SIGNAL void pNavigationBarDisplayModeChanged();
     Q_SIGNAL void pWindowPaintModeChanged();
@@ -133,6 +141,8 @@ Q_SIGNALS:
     Q_SIGNAL void customMenuChanged();
     Q_SIGNAL void pageOpenInNewWindow(QString nodeKey);
     Q_SIGNAL void navigationNodeMoved(QString nodeKey, int fromIndex, int toIndex);
+    Q_SIGNAL void navigationNodeReparented(QString nodeKey, QString fromParentKey, QString toParentKey, int fromIndex, int toIndex);
+    Q_SIGNAL void navigationNodeExpandedChanged(QString expanderKey, bool isExpanded);
     Q_SIGNAL void navigationNodeContextMenuRequested(QString nodeKey, QPoint globalPos);
     Q_SIGNAL void navigationNodeKeyPointsChanged(QString nodeKey, int keyPoints);
 

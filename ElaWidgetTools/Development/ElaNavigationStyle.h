@@ -32,6 +32,7 @@ public:
     void setSpinnerActive(bool active);
     void setDropIndicator(const QModelIndex& parent, int row);
     void clearDropIndicator();
+    void clearNodeReferences(ElaNavigationNode* node);
 
 private:
     ElaThemeType::ThemeMode _themeMode;

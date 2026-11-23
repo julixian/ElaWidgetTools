@@ -27,6 +27,7 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     ElaNavigationType::NodeResult addExpanderNode(const QString& expanderTitle, QString& expanderKey, ElaIconType::IconName awesome);
     ElaNavigationType::NodeResult addExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, ElaIconType::IconName awesome);
+    ElaNavigationType::NodeResult insertExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, int insertIndex, ElaIconType::IconName awesome);
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QString& pageKey, ElaIconType::IconName awesome);
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QString& pageKey, const QString& targetExpanderKey, ElaIconType::IconName awesome);
     ElaNavigationType::NodeResult addPageNode(const QString& pageTitle, QString& pageKey, int keyPoints, ElaIconType::IconName awesome);
@@ -36,6 +37,7 @@ public:
 
     QStringList removeNavigationNode(const QString& nodeKey);
     bool movePageNode(const QString& nodeKey, int targetIndex, int* outFromIndex = nullptr, int* outToIndex = nullptr);
+    bool moveNode(const QString& nodeKey, const QString& targetParentKey, int targetIndex, QString* outFromParentKey = nullptr, QString* outToParentKey = nullptr, int* outFromIndex = nullptr, int* outToIndex = nullptr);
     bool hasAnyRunningNode() const;
 
     ElaNavigationNode* getNavigationNode(const QString& nodeKey) const;
@@ -43,6 +45,9 @@ public:
     QList<ElaNavigationNode*> getRootExpandedNodes() const;
 
     QList<ElaNavigationNode*> getRootCategoryNodes() const;
+
+Q_SIGNALS:
+    Q_SIGNAL void nodeAboutToBeRemoved(ElaNavigationNode* node);
 
 private:
     bool _isMaximalMode{true};

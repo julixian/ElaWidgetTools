@@ -1,6 +1,7 @@
 #include "ElaNavigationNode.h"
 
 #include <QUuid>
+#include <algorithm>
 
 ElaNavigationNode::ElaNavigationNode(const QString& nodeTitle, ElaNavigationNode* parent)
     : QObject(nullptr)
@@ -38,7 +39,7 @@ QString ElaNavigationNode::getNodeKey() const
 void ElaNavigationNode::setIsExpanded(bool isExpanded)
 {
     _isExpanded = isExpanded;
-    setChildVisible(isExpanded);
+    setChildVisible(isExpanded && _pIsVisible);
 }
 
 bool ElaNavigationNode::getIsExpanded() const
@@ -104,6 +105,15 @@ void ElaNavigationNode::appendChildNode(ElaNavigationNode* childNode)
     if (_pIsExpanderNode)
     {
         _pChildrenNodes.append(childNode);
+    }
+}
+
+void ElaNavigationNode::insertChildNode(int index, ElaNavigationNode* childNode)
+{
+    if (_pIsExpanderNode && childNode)
+    {
+        const int clamped = std::clamp(index, 0, static_cast<int>(_pChildrenNodes.count()));
+        _pChildrenNodes.insert(clamped, childNode);
     }
 }
 

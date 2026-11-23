@@ -6,6 +6,7 @@
 #include "ElaWidgetToolsDef.h"
 #include <QMap>
 #include <QObject>
+#include <QSet>
 class QLayout;
 class ElaMenu;
 class QVBoxLayout;
@@ -30,6 +31,7 @@ class ElaNavigationBarPrivate : public QObject
     ELA_PROPERTY_D(bool, IsTransparent)
     ELA_PROPERTY_D(bool, IsAllowPageOpenInNewWindow)
     ELA_PROPERTY_D(int, NavigationBarWidth)
+    ELA_PROPERTY_D(int, NavigationBarMinimumWidth)
     ELA_PROPERTY(int, NavigationViewWidth);
     ELA_PROPERTY(int, UserButtonSpacing);
 
@@ -37,6 +39,7 @@ public:
     explicit ElaNavigationBarPrivate(QObject* parent = nullptr);
     ~ElaNavigationBarPrivate() override;
     Q_SLOT void onNavigationOpenNewWindow(const QString& nodeKey);
+    Q_SLOT void onNodeAboutToBeRemoved(ElaNavigationNode* node);
 
     //核心跳转逻辑
     void onTreeViewClicked(const QModelIndex& index, bool isLogRoute = true, bool isRouteBack = false);
@@ -48,13 +51,17 @@ protected:
 private:
     friend class ElaNavigationView;
     friend class ElaNavigationStyle;
+    friend class ElaNavigationBarResizeHandle;
     ElaThemeType::ThemeMode _themeMode;
     QList<ElaSuggestBox::SuggestData> _suggestDataList;
     QMap<QString, const QMetaObject*> _pageMetaMap;
     QMap<QString, int> _pageNewWindowCountMap;
     QMap<ElaNavigationNode*, ElaMenu*> _compactMenuMap;
+    QSet<QString> _crossContainerDragRoots;
+    QVBoxLayout* _mainLayout{nullptr};
     QVBoxLayout* _userCardLayout{nullptr};
     QVBoxLayout* _userButtonLayout{nullptr};
+    QWidget* _resizeHandle{nullptr};
 
     ElaIconButton* _userButton{nullptr};
     ElaNavigationModel* _navigationModel{nullptr};
@@ -64,10 +71,18 @@ private:
     ElaFooterDelegate* _footerDelegate{nullptr};
     ElaInteractiveCard* _userCard{nullptr};
     bool _isShowUserCard{true};
+    bool _isFloating{false};
 
     QList<ElaNavigationNode*> _lastExpandedNodesList;
 
     ElaNavigationType::NavigationDisplayMode _currentDisplayMode{ElaNavigationType::NavigationDisplayMode::Maximal};
+    int _clampedNavigationBarWidth(int requestedWidth) const;
+    int _effectiveNavigationBarWidth() const;
+    void _updateResizeHandleGeometry();
+    void _updateResizeHandleState();
+    void _rebuildCompactMenu(ElaNavigationNode* originalNode);
+    void _syncTreeExpandState(ElaNavigationNode* node);
+
     void _initNodeModelIndex(const QModelIndex& parentIndex);
     void _resetNodeSelected();
     void _expandSelectedNodeParent();
