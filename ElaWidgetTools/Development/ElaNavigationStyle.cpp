@@ -421,7 +421,7 @@ void ElaNavigationStyle::drawControl(ControlElement element, const QStyleOption*
                         pctFont.setBold(true);
                         painter->setFont(pctFont);
                         painter->setPen(ElaThemeColor(_themeMode, PrimaryNormal));
-                        const int pct = qRound(std::clamp(node->getProgress(), 0.0, 1.0) * 100.0);
+                        const int pct = static_cast<int>(std::clamp(node->getProgress(), 0.0, 1.0) * 100.0);
                         painter->drawText(QRect(itemRect.right() - 42, itemRect.y(), 34, itemRect.height()),
                             Qt::AlignRight | Qt::AlignVCenter, QString::number(pct) + QLatin1Char('%'));
                         painter->restore();
