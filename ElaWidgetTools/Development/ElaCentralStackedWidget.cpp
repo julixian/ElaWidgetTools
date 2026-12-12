@@ -6,6 +6,7 @@
 #include <QGraphicsBlurEffect>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QPropertyAnimation>
 #include <QTimer>
 #include <cmath>
@@ -23,6 +24,19 @@ ElaCentralStackedWidget::ElaCentralStackedWidget(QWidget* parent)
     setStyleSheet("#ElaCentralStackedWidget{background-color:transparent;}");
 
     _containerStackedWidget = new QStackedWidget(this);
+    connect(_containerStackedWidget, &QStackedWidget::widgetRemoved, this, [this](int index) {
+        if (index == _pLastTargetIndex)
+        {
+            _pLastTargetIndex = _containerStackedWidget->currentIndex();
+            _targetStackPix = QPixmap();
+            _currentStackPix = QPixmap();
+            update();
+        }
+        else if (index < _pLastTargetIndex)
+        {
+            --_pLastTargetIndex;
+        }
+    });
     _containerStackedWidget->setObjectName("ElaCentralStackedWidget");
     _containerStackedWidget->setStyleSheet("#ElaCentralStackedWidget{background-color:transparent;}");
 
@@ -93,11 +107,22 @@ void ElaCentralStackedWidget::setIsHasRadius(bool isHasRadius)
 
 void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode stackSwitchMode, int nodeIndex, bool isRouteBack)
 {
-    if (_pLastTargetIndex == nodeIndex)
+    QPointer<QWidget> targetWidget = _containerStackedWidget->widget(nodeIndex);
+    if (!targetWidget || _pLastTargetIndex == nodeIndex)
     {
         return;
     }
     _pLastTargetIndex = nodeIndex;
+    // Removing a page can change the index or detach the target before a callback runs.
+    const auto isTarget = [this, targetWidget]() {
+        return targetWidget && _containerStackedWidget->widget(_pLastTargetIndex) == targetWidget;
+    };
+    const auto restorePage = [this, targetWidget]() {
+        if (targetWidget && _containerStackedWidget->currentWidget() == targetWidget)
+        {
+            targetWidget->setVisible(true);
+        }
+    };
     _stackSwitchMode = stackSwitchMode;
     switch (stackSwitchMode)
     {
@@ -109,9 +134,16 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
     case ElaWindowType::Popup:
     {
         QTimer::singleShot(180, this, [=]() {
-            QWidget* targetWidget = _containerStackedWidget->widget(nodeIndex);
-            _containerStackedWidget->setCurrentIndex(nodeIndex);
+            if (!isTarget())
+            {
+                return;
+            }
+            _containerStackedWidget->setCurrentWidget(targetWidget);
             _getTargetStackPix();
+            if (!isTarget())
+            {
+                return;
+            }
             targetWidget->setVisible(false);
             QPropertyAnimation* popupAnimation = new QPropertyAnimation(this, "pPopupAnimationYOffset");
             connect(popupAnimation, &QPropertyAnimation::valueChanged, this, [=]() {
@@ -119,7 +151,7 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
             });
             connect(popupAnimation, &QPropertyAnimation::finished, this, [=]() {
                 _targetStackPix = QPixmap();
-                targetWidget->setVisible(true);
+                restorePage();
             });
             popupAnimation->setEasingCurve(QEasingCurve::OutCubic);
             popupAnimation->setDuration(300);
@@ -133,11 +165,18 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
     }
     case ElaWindowType::Scale:
     {
-        QWidget* targetWidget = _containerStackedWidget->widget(nodeIndex);
         _getCurrentStackPix();
-        _containerStackedWidget->setCurrentIndex(nodeIndex);
+        _containerStackedWidget->setCurrentWidget(targetWidget);
+        if (!isTarget())
+        {
+            return;
+        }
         targetWidget->setVisible(true);
         _getTargetStackPix();
+        if (!isTarget())
+        {
+            return;
+        }
         targetWidget->setVisible(false);
         _isDrawNewPix = false;
         QPropertyAnimation* currentPixZoomAnimation = new QPropertyAnimation(this, "pScaleAnimationRatio");
@@ -153,7 +192,7 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
             connect(targetPixZoomAnimation, &QPropertyAnimation::finished, this, [=]() {
                 _targetStackPix = QPixmap();
                 _currentStackPix = QPixmap();
-                targetWidget->setVisible(true);
+                restorePage();
             });
             if (isRouteBack)
             {
@@ -201,10 +240,13 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
     }
     case ElaWindowType::Flip:
     {
-        QWidget* targetWidget = _containerStackedWidget->widget(nodeIndex);
         _getCurrentStackPix();
-        _containerStackedWidget->setCurrentIndex(nodeIndex);
+        _containerStackedWidget->setCurrentWidget(targetWidget);
         _getTargetStackPix();
+        if (!isTarget())
+        {
+            return;
+        }
         targetWidget->setVisible(false);
         QPropertyAnimation* flipAnimation = new QPropertyAnimation(this, "pFlipAnimationRatio");
         connect(flipAnimation, &QPropertyAnimation::valueChanged, this, [=]() {
@@ -213,7 +255,7 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
         connect(flipAnimation, &QPropertyAnimation::finished, this, [=]() {
             _targetStackPix = QPixmap();
             _currentStackPix = QPixmap();
-            targetWidget->setVisible(true);
+            restorePage();
         });
         flipAnimation->setEasingCurve(QEasingCurve::InOutSine);
         flipAnimation->setDuration(650);
@@ -239,7 +281,10 @@ void ElaCentralStackedWidget::doWindowStackSwitch(ElaWindowType::StackSwitchMode
         blurAnimation->setEndValue(2);
         blurAnimation->start(QAbstractAnimation::DeleteWhenStopped);
         QApplication::processEvents();
-        _containerStackedWidget->setCurrentIndex(nodeIndex);
+        if (isTarget())
+        {
+            _containerStackedWidget->setCurrentWidget(targetWidget);
+        }
         break;
     }
     }

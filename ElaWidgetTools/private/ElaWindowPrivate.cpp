@@ -197,11 +197,6 @@ void ElaWindowPrivate::onNavigationNodeClicked(ElaNavigationType::NavigationNode
         return;
     }
     int nodeIndex = _navigationCenterStackedWidget->getContainerStackedWidget()->indexOf(page);
-    if (_navigationTargetIndex == nodeIndex || _navigationCenterStackedWidget->getContainerStackedWidget()->count() <= nodeIndex)
-    {
-        return;
-    }
-    _navigationTargetIndex = nodeIndex;
     _navigationCenterStackedWidget->doWindowStackSwitch(_pStackSwitchMode, nodeIndex, isRouteBack);
 }
 
