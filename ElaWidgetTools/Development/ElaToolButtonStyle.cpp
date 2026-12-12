@@ -7,6 +7,8 @@
 #include <QtMath>
 
 #include "ElaTheme.h"
+#include "ElaColorAnimation.h"
+#include "ElaControlStyle.h"
 ElaToolButtonStyle::ElaToolButtonStyle(QStyle* style)
 {
     _pIsSelected = false;
@@ -45,49 +47,23 @@ void ElaToolButtonStyle::drawComplexControl(ComplexControl control, const QStyle
             painter->save();
             painter->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
             painter->setPen(_pIsTransparent ? Qt::transparent : ElaThemeColor(_themeMode, BasicBorder));
-            // 背景绘制
-            if (bopt->state.testFlag(QStyle::State_Enabled))
+            auto state = bopt->state;
+            state.setFlag(State_MouseOver, _pIsSelected || state.testFlag(State_On) || state.testFlag(State_MouseOver));
+            QColor background(Qt::transparent);
+            if (!_pIsTransparent)
             {
-                if (bopt->state.testFlag(QStyle::State_Sunken))
-                {
-                    painter->setBrush(_pIsTransparent ? ElaThemeColor(_themeMode, BasicPressAlpha) : ElaThemeColor(_themeMode, BasicPress));
-                    painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
-                }
-                else
-                {
-                    if (_pIsSelected)
-                    {
-                        painter->setBrush(_pIsTransparent ? ElaThemeColor(_themeMode, BasicSelectedAlpha) : ElaThemeColor(_themeMode, BasicHover));
-                        painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
-                    }
-                    else
-                    {
-                        if (bopt->state.testFlag(QStyle::State_MouseOver) || bopt->state.testFlag(QStyle::State_On))
-                        {
-                            painter->setBrush(_pIsTransparent ? ElaThemeColor(_themeMode, BasicHoverAlpha) : ElaThemeColor(_themeMode, BasicHover));
-                            painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
-                        }
-                        else
-                        {
-                            if (!_pIsTransparent)
-                            {
-                                painter->setBrush(ElaThemeColor(_themeMode, BasicBase));
-                                painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
-                                // 底边线绘制
-                                painter->setPen(ElaThemeColor(_themeMode, BasicBaseLine));
-                                painter->drawLine(toolButtonRect.x() + _pBorderRadius, toolButtonRect.y() + toolButtonRect.height(), toolButtonRect.x() + toolButtonRect.width() - _pBorderRadius, toolButtonRect.y() + toolButtonRect.height());
-                            }
-                        }
-                    }
-                }
+                background = ElaControlStyle::getControlBackgroundColor(_themeMode, state);
             }
-            else
+            else if (state.testFlag(State_Enabled) && (state.testFlag(State_MouseOver) || state.testFlag(State_Sunken)))
             {
-                if (!_pIsTransparent)
-                {
-                    painter->setBrush(ElaThemeColor(_themeMode, BasicDisable));
-                    painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
-                }
+                background = state.testFlag(State_Sunken) ? ElaThemeColor(_themeMode, BasicPressAlpha) : ElaThemeColor(_themeMode, BasicHoverAlpha);
+            }
+            painter->setBrush(ElaColorAnimation::getColor(widget, background));
+            painter->drawRoundedRect(toolButtonRect, _pBorderRadius, _pBorderRadius);
+            if (!_pIsTransparent && state.testFlag(State_Enabled) && !state.testFlag(State_MouseOver) && !state.testFlag(State_Sunken))
+            {
+                painter->setPen(ElaThemeColor(_themeMode, BasicBaseLine));
+                painter->drawLine(toolButtonRect.x() + _pBorderRadius, toolButtonRect.y() + toolButtonRect.height(), toolButtonRect.x() + toolButtonRect.width() - _pBorderRadius, toolButtonRect.y() + toolButtonRect.height());
             }
             // 指示器绘制
             _drawIndicator(painter, bopt, widget);

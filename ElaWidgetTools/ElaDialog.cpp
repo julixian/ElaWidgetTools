@@ -2,6 +2,7 @@
 
 #include "ElaApplication.h"
 #include "ElaTheme.h"
+#include "ElaColorAnimation.h"
 #include "private/ElaDialogPrivate.h"
 #include <QApplication>
 #include <QHBoxLayout>
@@ -145,7 +146,7 @@ void ElaDialog::paintEvent(QPaintEvent* event)
         painter.save();
         painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(ElaThemeColor(d->_themeMode, DialogBase));
+        painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(d->_themeMode, DialogBase), "Background"));
         painter.drawRect(rect());
         painter.restore();
     }

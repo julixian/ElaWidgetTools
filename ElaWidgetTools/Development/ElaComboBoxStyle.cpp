@@ -7,6 +7,7 @@
 #include <QStyleOption>
 
 #include "ElaTheme.h"
+#include "ElaColorAnimation.h"
 ElaComboBoxStyle::ElaComboBoxStyle(QStyle* style)
 {
     _pExpandIconRotate = 0;
@@ -151,12 +152,12 @@ void ElaComboBoxStyle::drawComplexControl(ComplexControl control, const QStyleOp
             //背景绘制
             bool isEnabled = copt->state.testFlag(QStyle::State_Enabled);
             painter->setPen(ElaThemeColor(_themeMode, BasicBorder));
-            painter->setBrush(isEnabled ? (copt->state.testFlag(QStyle::State_HasFocus) && copt->editable)
-                                      ? ElaThemeColor(_themeMode, DialogBase)
+            painter->setBrush(ElaColorAnimation::getColor(widget, isEnabled ? (copt->state.testFlag(QStyle::State_HasFocus) && copt->editable)
+                                      ? ElaThemeColor(_themeMode, InputActive)
                                       : copt->state.testFlag(QStyle::State_MouseOver)
                                       ? ElaThemeColor(_themeMode, BasicHover)
                                       : ElaThemeColor(_themeMode, BasicBase)
-                                        : ElaThemeColor(_themeMode, BasicDisable));
+                                        : ElaThemeColor(_themeMode, BasicDisable)));
             QRect comboBoxRect = copt->rect;
             comboBoxRect.adjust(1, 1, -1, -1);
             painter->drawRoundedRect(comboBoxRect, 3, 3);
