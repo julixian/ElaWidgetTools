@@ -567,10 +567,17 @@ void ElaNavigationBarPrivate::_raiseNavigationBar()
     q->raise();
 }
 
-void ElaNavigationBarPrivate::_smoothScrollNavigationView(const QModelIndex& index)
+void ElaNavigationBarPrivate::_smoothScrollNavigationView(const QString& nodeKey)
 {
-    QTimer::singleShot(200, this, [=]() {
-        if (_currentDisplayMode == ElaNavigationType::Compact)
+    QTimer::singleShot(200, this, [this, nodeKey]() {
+        // A category operation can remove or reparent the node before the timer fires.
+        auto* node = _navigationModel->getNavigationNode(nodeKey);
+        if (!node || node != _navigationModel->getSelectedNode() || _currentDisplayMode == ElaNavigationType::Compact)
+        {
+            return;
+        }
+        const QModelIndex index = node->getModelIndex();
+        if (!index.isValid() || index.model() != _navigationView->model())
         {
             return;
         }

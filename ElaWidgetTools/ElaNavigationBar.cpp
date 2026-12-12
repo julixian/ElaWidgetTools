@@ -887,8 +887,9 @@ void ElaNavigationBar::navigation(const QString& pageKey, bool isLogClicked, boo
         {
             if (!node->getIsExpanderNode())
             {
+                const QString targetKey = node->getNodeKey();
                 d->onTreeViewClicked(node->getModelIndex(), isLogClicked, isRouteBack);
-                d->_smoothScrollNavigationView(node->getModelIndex());
+                d->_smoothScrollNavigationView(targetKey);
             }
         }
     }
