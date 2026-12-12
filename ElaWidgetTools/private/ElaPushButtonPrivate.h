@@ -25,7 +25,7 @@ public:
 private:
     QColor _lightTextColor;
     QColor _darkTextColor;
-    bool _isAccent{false};
+    bool _isPressed{false};
     ElaThemeType::ThemeMode _themeMode;
 };
 

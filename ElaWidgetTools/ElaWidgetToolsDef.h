@@ -96,20 +96,7 @@ enum ThemeColor
     BasicSelectedHoverAlpha,
     StatusDanger,
     Win10BorderActive,
-    Win10BorderInactive,
-    // Append v3 roles so existing control and application color IDs remain stable.
-    InputActive,
-    StatusSuccess,
-    StatusSuccessBackground,
-    StatusWarning,
-    StatusWarningBackground,
-    StatusDangerBackground,
-    PrimaryDisabled,
-    BasicAltBase,
-    BasicAltHover,
-    BasicAltPress,
-    BasicSolid,
-    ThemeColorCount
+    Win10BorderInactive
 };
 Q_ENUM_CREATE(ThemeColor)
 Q_END_ENUM_CREATE(ElaThemeType)

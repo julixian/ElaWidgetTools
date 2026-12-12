@@ -1,14 +1,11 @@
 #include "ElaCheckBoxStyle.h"
 
-#include "ElaApplication.h"
-#include "ElaColorAnimation.h"
-#include "ElaControlStyle.h"
-#include "ElaTheme.h"
-
 #include <QDebug>
 #include <QPainter>
 #include <QStyleOption>
 
+#include "ElaApplication.h"
+#include "ElaTheme.h"
 ElaCheckBoxStyle::ElaCheckBoxStyle(QStyle* style)
 {
     _themeMode = eTheme->getThemeMode();
@@ -35,20 +32,56 @@ void ElaCheckBoxStyle::drawControl(ControlElement element, const QStyleOption* o
             painter->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
             QRect checkRect = subElementRect(SE_CheckBoxIndicator, bopt, widget);
             checkRect.adjust(1, 1, -1, -1);
-            const bool isChecked = bopt->state.testFlag(QStyle::State_On) || bopt->state.testFlag(QStyle::State_NoChange);
-            const QColor background = ElaControlStyle::getIndicatorBackgroundColor(_themeMode, bopt->state, isChecked);
-            painter->setPen(isChecked ? QPen(Qt::NoPen) : QPen(ElaThemeColor(_themeMode, BasicBorderDeep)));
-            painter->setBrush(ElaColorAnimation::getColor(widget, background));
+            //复选框绘制
+            painter->setPen(Qt::NoPen);
+            if (bopt->state.testFlag(QStyle::State_On) || bopt->state.testFlag(QStyle::State_NoChange))
+            {
+                painter->setPen(Qt::NoPen);
+                if (bopt->state.testFlag(QStyle::State_Sunken))
+                {
+                    painter->setBrush(ElaThemeColor(_themeMode, PrimaryPress));
+                }
+                else
+                {
+                    if (bopt->state.testFlag(QStyle::State_MouseOver))
+                    {
+                        painter->setBrush(ElaThemeColor(_themeMode, PrimaryHover));
+                    }
+                    else
+                    {
+                        painter->setBrush(ElaThemeColor(_themeMode, PrimaryNormal));
+                    }
+                }
+            }
+            else
+            {
+                if (bopt->state.testFlag(QStyle::State_Sunken))
+                {
+                    painter->setPen(ElaThemeColor(_themeMode, BasicBorderDeep));
+                }
+                else
+                {
+                    painter->setPen(ElaThemeColor(_themeMode, BasicBorderDeep));
+                    if (bopt->state.testFlag(QStyle::State_MouseOver))
+                    {
+                        painter->setBrush(ElaThemeColor(_themeMode, BasicHover));
+                    }
+                    else
+                    {
+                        painter->setBrush(ElaThemeColor(_themeMode, BasicBase));
+                    }
+                }
+            }
             painter->drawRoundedRect(checkRect, 2, 2);
             //图标绘制
-            painter->setPen(ElaThemeColor(_themeMode, BasicTextInvert));
+            painter->setPen(ElaThemeColor(ElaThemeType::Dark, BasicText));
             if (bopt->state.testFlag(QStyle::State_On))
             {
                 painter->save();
                 QFont iconFont = QFont("ElaAwesome");
                 iconFont.setPixelSize(checkRect.height() * 0.75);
                 painter->setFont(iconFont);
-                painter->drawText(checkRect, Qt::AlignCenter, QChar(static_cast<ushort>(ElaIconType::Check)));
+                painter->drawText(checkRect, Qt::AlignCenter, QChar((unsigned short)ElaIconType::Check));
                 painter->restore();
             }
             else if (bopt->state.testFlag(QStyle::State_NoChange))

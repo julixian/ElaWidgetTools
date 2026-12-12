@@ -12,7 +12,6 @@
 #include "ElaComboBoxView.h"
 #include "ElaScrollBar.h"
 #include "ElaTheme.h"
-#include "ElaColorAnimation.h"
 #include "private/ElaMultiSelectComboBoxPrivate.h"
 ELA_PROPERTY_Q_CPP(ElaMultiSelectComboBox, int, BorderRadius)
 ElaMultiSelectComboBox::ElaMultiSelectComboBox(QWidget* parent)
@@ -171,7 +170,7 @@ void ElaMultiSelectComboBox::paintEvent(QPaintEvent* e)
     painter.save();
     painter.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing | QPainter::TextAntialiasing);
     painter.setPen(ElaThemeColor(d->_themeMode, BasicBorder));
-    painter.setBrush(ElaColorAnimation::getColor(this, isEnabled() ? underMouse() ? ElaThemeColor(d->_themeMode, BasicHover) : ElaThemeColor(d->_themeMode, BasicBase) : Qt::transparent, "Background"));
+    painter.setBrush(isEnabled() ? underMouse() ? ElaThemeColor(d->_themeMode, BasicHover) : ElaThemeColor(d->_themeMode, BasicBase) : Qt::transparent);
     QRect foregroundRect = rect();
     foregroundRect.adjust(1, 1, -1, -1);
     painter.drawRoundedRect(foregroundRect, d->_pBorderRadius, d->_pBorderRadius);

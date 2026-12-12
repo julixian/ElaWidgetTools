@@ -5,7 +5,6 @@
 #include "ElaMaskWidget.h"
 #include "ElaText.h"
 #include "ElaTheme.h"
-#include "ElaColorAnimation.h"
 #include "ElaWinShadowHelper.h"
 #include "private/ElaContentDialogPrivate.h"
 #include <QApplication>
@@ -183,11 +182,11 @@ void ElaContentDialog::paintEvent(QPaintEvent* event)
     painter.save();
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(d->_themeMode, DialogBase), "Background"));
+    painter.setBrush(ElaThemeColor(d->_themeMode, DialogBase));
     // 背景绘制
     painter.drawRect(rect());
     // 按钮栏背景绘制
-    painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(d->_themeMode, DialogLayoutArea), "Footer"));
+    painter.setBrush(ElaThemeColor(d->_themeMode, DialogLayoutArea));
     painter.drawRoundedRect(QRectF(0, height() - 60, width(), 60), 8, 8);
     painter.restore();
 }

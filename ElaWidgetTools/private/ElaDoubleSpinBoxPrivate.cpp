@@ -100,8 +100,6 @@ void ElaDoubleSpinBoxPrivate::_changeTheme()
     Q_Q(ElaDoubleSpinBox);
     QPalette palette;
     palette.setColor(QPalette::Base, Qt::transparent);
-    palette.setColor(QPalette::Active, QPalette::Text, ElaThemeColor(_themeMode, BasicText));
-    palette.setColor(QPalette::Inactive, QPalette::Text, ElaThemeColor(_themeMode, BasicText));
-    palette.setColor(QPalette::Disabled, QPalette::Text, ElaThemeColor(_themeMode, BasicTextDisable));
+    palette.setColor(QPalette::Text, ElaThemeColor(_themeMode, BasicText));
     q->lineEdit()->setPalette(palette);
 }

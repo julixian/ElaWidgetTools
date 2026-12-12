@@ -2,7 +2,6 @@
 
 #include "ElaApplication.h"
 #include "ElaTheme.h"
-#include "ElaColorAnimation.h"
 #include "private/ElaWidgetPrivate.h"
 #include <QApplication>
 #include <QHBoxLayout>
@@ -143,7 +142,7 @@ void ElaWidget::paintEvent(QPaintEvent* event)
         painter.save();
         painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(d->_themeMode, WindowBase), "Background"));
+        painter.setBrush(ElaThemeColor(d->_themeMode, WindowBase));
         painter.drawRect(rect());
         painter.restore();
     }

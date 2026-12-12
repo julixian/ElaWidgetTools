@@ -6,7 +6,6 @@
 #include "ElaMenu.h"
 #include "ElaNavigationBar.h"
 #include "ElaTheme.h"
-#include "ElaColorAnimation.h"
 #include "ElaWindowStackChangeCommand.h"
 #include "ElaWindowStyle.h"
 #include "private/ElaAppBarPrivate.h"
@@ -851,7 +850,7 @@ void ElaWindow::paintEvent(QPaintEvent* event)
         case ElaWindowType::Normal:
         {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(d->_themeMode, WindowBase), "Background"));
+            painter.setBrush(ElaThemeColor(d->_themeMode, WindowBase));
             painter.drawRect(rect());
             break;
         }

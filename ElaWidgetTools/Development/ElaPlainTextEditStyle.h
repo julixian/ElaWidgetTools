@@ -8,7 +8,7 @@
 class ElaPlainTextEditStyle : public QProxyStyle
 {
     Q_OBJECT
-    ELA_PROPERTY(qreal, ExpandMarkProgress)
+    ELA_PROPERTY(qreal, ExpandMarkWidth)
 public:
     explicit ElaPlainTextEditStyle(QStyle* style = nullptr);
     ~ElaPlainTextEditStyle();
