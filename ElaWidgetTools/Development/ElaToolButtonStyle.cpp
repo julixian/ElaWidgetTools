@@ -190,6 +190,9 @@ void ElaToolButtonStyle::_drawIcon(QPainter* painter, QRectF iconRect, const QSt
             if (!icon.isNull())
             {
                 QPixmap iconPix = icon.pixmap(iconSize,
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+                                              painter->device()->devicePixelRatioF(),
+#endif
                                               (bopt->state & State_Enabled) ? QIcon::Normal
                                                                             : QIcon::Disabled,
                                               (bopt->state & State_Selected) ? QIcon::On

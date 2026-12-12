@@ -16,6 +16,7 @@
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPointer>
 #include <QPropertyAnimation>
 #include <QScreen>
 #include <QTimer>
@@ -791,11 +792,28 @@ bool ElaAppBar::eventFilter(QObject* obj, QEvent* event)
         if (!d->_pIsDefaultClosed && closeEvent->spontaneous())
         {
             event->ignore();
-            if (window()->isMinimized())
+            if (!d->_isCloseRequestPending)
             {
-                window()->showNormal();
+                // Let the native close event unwind before the confirmation handler calls close().
+                d->_isCloseRequestPending = true;
+                QMetaObject::invokeMethod(this, [this]() {
+                    Q_D(ElaAppBar);
+                    const QPointer<ElaAppBar> guard(this);
+                    if (window()->isMinimized())
+                    {
+                        window()->showNormal();
+                    }
+                    if (!guard)
+                    {
+                        return;
+                    }
+                    d->onCloseButtonClicked();
+                    if (guard)
+                    {
+                        d->_isCloseRequestPending = false;
+                    }
+                }, Qt::QueuedConnection);
             }
-            d->onCloseButtonClicked();
             return true;
         }
         else

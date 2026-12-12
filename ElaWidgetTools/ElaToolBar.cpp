@@ -15,6 +15,7 @@ ElaToolBar::ElaToolBar(QWidget* parent)
     d->q_ptr = this;
     setObjectName("ElaToolBar");
     d->_toolBarStyle = new ElaToolBarStyle(style());
+    d->_toolBarStyle->setParent(this);
     setStyle(d->_toolBarStyle);
     layout()->setSpacing(10);
     layout()->setContentsMargins(3, 3, 3, 3);
@@ -47,11 +48,7 @@ ElaToolBar::ElaToolBar(const QString& title, QWidget* parent)
     setWindowTitle(title);
 }
 
-ElaToolBar::~ElaToolBar()
-{
-    Q_D(ElaToolBar);
-    delete d->_toolBarStyle;
-}
+ElaToolBar::~ElaToolBar() = default;
 
 void ElaToolBar::setToolBarSpacing(int spacing)
 {

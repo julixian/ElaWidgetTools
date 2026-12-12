@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
+#include <QScreen>
 #include <QVBoxLayout>
 
 #include "ElaMenuStyle.h"
@@ -19,6 +20,7 @@ ElaMenu::ElaMenu(QWidget* parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setObjectName("ElaMenu");
     d->_menuStyle = new ElaMenuStyle(style());
+    d->_menuStyle->setParent(this);
     setStyle(d->_menuStyle);
     d->_pAnimationImagePosY = 0;
 }
@@ -29,11 +31,7 @@ ElaMenu::ElaMenu(const QString& title, QWidget* parent)
     setTitle(title);
 }
 
-ElaMenu::~ElaMenu()
-{
-    Q_D(ElaMenu);
-    delete d->_menuStyle;
-}
+ElaMenu::~ElaMenu() = default;
 
 void ElaMenu::setMenuItemHeight(int menuItemHeight)
 {
@@ -136,7 +134,14 @@ void ElaMenu::showEvent(QShowEvent* event)
     Q_EMIT menuShow();
     Q_D(ElaMenu);
     //消除阴影偏移
-    move(this->pos().x() - 6, this->pos().y());
+    QPoint position = pos() - QPoint(6, 0);
+    if (auto* screen = QGuiApplication::screenAt(geometry().center()))
+    {
+        const QRect available = screen->availableGeometry();
+        position.setX(qBound(available.left(), position.x(), qMax(available.left(), available.right() + 1 - width())));
+        position.setY(qBound(available.top(), position.y(), qMax(available.top(), available.bottom() + 1 - height())));
+    }
+    move(position);
     updateGeometry();
     if (!d->_animationPix.isNull())
     {

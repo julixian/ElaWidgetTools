@@ -11,9 +11,9 @@ ElaStatusBar::ElaStatusBar(QWidget* parent)
     setStyleSheet("#ElaStatusBar{background-color:transparent;}");
     setFixedHeight(28);
     setContentsMargins(20, 0, 0, 0);
-    setStyle(new ElaStatusBarStyle(style()));
+    auto* statusBarStyle = new ElaStatusBarStyle(style());
+    statusBarStyle->setParent(this);
+    setStyle(statusBarStyle);
 }
 
-ElaStatusBar::~ElaStatusBar()
-{
-}
+ElaStatusBar::~ElaStatusBar() = default;

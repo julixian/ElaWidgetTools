@@ -22,6 +22,7 @@ ElaComboBox::ElaComboBox(QWidget* parent)
     setObjectName("ElaComboBox");
     setFixedHeight(30);
     d->_comboBoxStyle = new ElaComboBoxStyle(style());
+    d->_comboBoxStyle->setParent(this);
     setStyle(d->_comboBoxStyle);
 
     //调用view 让container初始化
@@ -61,11 +62,7 @@ ElaComboBox::ElaComboBox(QWidget* parent)
     connect(eTheme, &ElaTheme::themeModeChanged, d, &ElaComboBoxPrivate::onThemeChanged);
 }
 
-ElaComboBox::~ElaComboBox()
-{
-    Q_D(ElaComboBox);
-    delete d->_comboBoxStyle;
-}
+ElaComboBox::~ElaComboBox() = default;
 
 void ElaComboBox::setEditable(bool editable)
 {

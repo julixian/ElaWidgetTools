@@ -24,14 +24,11 @@ ElaTableView::ElaTableView(QWidget* parent)
     setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     d->_tableViewStyle = new ElaTableViewStyle(style());
+    d->_tableViewStyle->setParent(this);
     setStyle(d->_tableViewStyle);
 }
 
-ElaTableView::~ElaTableView()
-{
-    Q_D(ElaTableView);
-    delete d->_tableViewStyle;
-}
+ElaTableView::~ElaTableView() = default;
 
 void ElaTableView::setHeaderMargin(int headerMargin)
 {

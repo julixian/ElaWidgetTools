@@ -21,6 +21,7 @@ ElaTabBar::ElaTabBar(QWidget* parent)
     setMovable(true);
     setAcceptDrops(true);
     d->_style = new ElaTabBarStyle(style());
+    d->_style->setParent(this);
     setStyle(d->_style);
 
     d->_pTargetScrollOffset = 0;
@@ -39,11 +40,7 @@ ElaTabBar::ElaTabBar(QWidget* parent)
     });
 }
 
-ElaTabBar::~ElaTabBar()
-{
-    Q_D(ElaTabBar);
-    delete d->_style;
-}
+ElaTabBar::~ElaTabBar() = default;
 
 void ElaTabBar::setTabText(int index, const QString& text)
 {

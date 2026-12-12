@@ -106,7 +106,9 @@ ElaWindow::ElaWindow(QWidget* parent)
     setCentralWidget(d->_centerStackedWidget);
     setObjectName("ElaWindow");
     setStyleSheet("#ElaWindow{background-color:transparent;}");
-    setStyle(new ElaWindowStyle(style()));
+    auto* windowStyle = new ElaWindowStyle(style());
+    windowStyle->setParent(this);
+    setStyle(windowStyle);
 
     eApp->syncWindowDisplayMode(this);
     d->_windowDisplayMode = eApp->getWindowDisplayMode();
@@ -126,7 +128,6 @@ ElaWindow::~ElaWindow()
 {
     Q_D(ElaWindow);
     eApp->syncWindowDisplayMode(this, false);
-    delete this->style();
     delete d->_lightWindowPix;
     delete d->_darkWindowPix;
 }

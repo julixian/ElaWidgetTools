@@ -26,6 +26,7 @@ ElaMultiSelectComboBox::ElaMultiSelectComboBox(QWidget* parent)
     setFixedHeight(30);
 
     d->_comboBoxStyle = new ElaComboBoxStyle(style());
+    d->_comboBoxStyle->setParent(this);
     setStyle(d->_comboBoxStyle);
 
     //调用view 让container初始化
@@ -75,11 +76,7 @@ ElaMultiSelectComboBox::ElaMultiSelectComboBox(QWidget* parent)
     });
 }
 
-ElaMultiSelectComboBox::~ElaMultiSelectComboBox()
-{
-    Q_D(ElaMultiSelectComboBox);
-    delete d->_comboBoxStyle;
-}
+ElaMultiSelectComboBox::~ElaMultiSelectComboBox() = default;
 
 void ElaMultiSelectComboBox::setCurrentSelection(const QString& selection)
 {

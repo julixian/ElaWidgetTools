@@ -1,7 +1,9 @@
 #include "ElaToolTipPrivate.h"
 
 #include <QEvent>
+#include <QGuiApplication>
 #include <QPropertyAnimation>
+#include <QScreen>
 #include <QTimer>
 
 #include "ElaToolTip.h"
@@ -57,9 +59,9 @@ bool ElaToolTipPrivate::eventFilter(QObject* watched, QEvent* event)
 void ElaToolTipPrivate::_doShowAnimation()
 {
     Q_Q(ElaToolTip);
-    QPoint cursorPoint = QCursor::pos();
-    q->move(cursorPoint.x() + 10, cursorPoint.y());
+    q->adjustSize();
     q->show();
+    _updatePos();
     QPropertyAnimation* showAnimation = new QPropertyAnimation(q, "windowOpacity");
     showAnimation->setEasingCurve(QEasingCurve::InOutSine);
     showAnimation->setDuration(250);
@@ -73,7 +75,18 @@ void ElaToolTipPrivate::_updatePos()
     Q_Q(ElaToolTip);
     if (q->isVisible())
     {
-        QPoint cursorPoint = QCursor::pos();
-        q->move(cursorPoint.x() + 10, cursorPoint.y());
+        const QPoint cursorPoint = QCursor::pos();
+        QPoint position = cursorPoint + QPoint(10, 0);
+        if (auto* screen = QGuiApplication::screenAt(cursorPoint))
+        {
+            const QRect available = screen->availableGeometry();
+            if (position.x() + q->width() > available.right() + 1)
+            {
+                position.setX(cursorPoint.x() - q->width() - 10);
+            }
+            position.setX(qMax(available.left(), position.x()));
+            position.setY(qBound(available.top(), position.y(), qMax(available.top(), available.bottom() + 1 - q->height())));
+        }
+        q->move(position);
     }
 }

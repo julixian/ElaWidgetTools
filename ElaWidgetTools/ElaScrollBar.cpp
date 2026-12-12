@@ -25,6 +25,7 @@ ElaScrollBar::ElaScrollBar(QWidget* parent)
     d->_pIsAnimation = false;
     connect(this, &ElaScrollBar::rangeChanged, d, &ElaScrollBarPrivate::onRangeChanged);
     ElaScrollBarStyle* scrollBarStyle = new ElaScrollBarStyle(style());
+    scrollBarStyle->setParent(this);
     scrollBarStyle->setScrollBar(this);
     setStyle(scrollBarStyle);
     d->_slideSmoothAnimation = new QPropertyAnimation(this, "value");
@@ -77,10 +78,7 @@ ElaScrollBar::ElaScrollBar(QScrollBar* originScrollBar, QAbstractScrollArea* par
     });
 }
 
-ElaScrollBar::~ElaScrollBar()
-{
-    delete this->style();
-}
+ElaScrollBar::~ElaScrollBar() = default;
 
 bool ElaScrollBar::event(QEvent* event)
 {

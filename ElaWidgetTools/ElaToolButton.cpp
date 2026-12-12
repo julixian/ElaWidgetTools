@@ -20,14 +20,11 @@ ElaToolButton::ElaToolButton(QWidget* parent)
     setIconSize(QSize(22, 22));
     setPopupMode(QToolButton::InstantPopup);
     d->_toolButtonStyle = new ElaToolButtonStyle(style());
+    d->_toolButtonStyle->setParent(this);
     setStyle(d->_toolButtonStyle);
 }
 
-ElaToolButton::~ElaToolButton()
-{
-    Q_D(ElaToolButton);
-    delete d->_toolButtonStyle;
-}
+ElaToolButton::~ElaToolButton() = default;
 
 void ElaToolButton::setBorderRadius(int borderRadius)
 {

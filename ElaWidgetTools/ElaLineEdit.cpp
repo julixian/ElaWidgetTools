@@ -34,17 +34,16 @@ ElaLineEdit::ElaLineEdit(QWidget* parent)
     QFont textFont = font();
     textFont.setLetterSpacing(QFont::AbsoluteSpacing, d->_textSpacing);
     setFont(textFont);
-    setStyle(new ElaLineEditStyle(style()));
+    auto* lineEditStyle = new ElaLineEditStyle(style());
+    lineEditStyle->setParent(this);
+    setStyle(lineEditStyle);
     setStyleSheet("#ElaLineEdit{background-color:transparent;padding-left: 10px;}");
     d->onThemeChanged(eTheme->getThemeMode());
     connect(eTheme, &ElaTheme::themeModeChanged, d, &ElaLineEditPrivate::onThemeChanged);
     QWidget::setVisible(true);
 }
 
-ElaLineEdit::~ElaLineEdit()
-{
-    delete this->style();
-}
+ElaLineEdit::~ElaLineEdit() = default;
 
 void ElaLineEdit::setIsClearButtonEnable(bool isClearButtonEnable)
 {

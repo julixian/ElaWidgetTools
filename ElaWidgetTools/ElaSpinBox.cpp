@@ -17,6 +17,7 @@ ElaSpinBox::ElaSpinBox(QWidget* parent)
     d->_pExpandMarkWidth = 0;
     setFixedSize(115, 35);
     d->_style = new ElaSpinBoxStyle(style());
+    d->_style->setParent(this);
     setStyle(d->_style);
     lineEdit()->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     lineEdit()->setStyleSheet("background-color:transparent;padding-left:10px;padding-bottom:3px;");
@@ -24,11 +25,7 @@ ElaSpinBox::ElaSpinBox(QWidget* parent)
     connect(eTheme, &ElaTheme::themeModeChanged, d, &ElaSpinBoxPrivate::onThemeChanged);
 }
 
-ElaSpinBox::~ElaSpinBox()
-{
-    Q_D(ElaSpinBox);
-    delete d->_style;
-}
+ElaSpinBox::~ElaSpinBox() = default;
 
 void ElaSpinBox::setButtonMode(ElaSpinBoxType::ButtonMode buttonMode)
 {
